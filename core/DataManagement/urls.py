@@ -53,6 +53,9 @@ urlpatterns = [
     path('project/<int:parent_id>/sub-projects/add/', manage_sub_project, name='manage_sub_project'),
     path('project/<int:parent_id>/sub-projects/edit/<int:pk>/', manage_sub_project, name='edit_sub_project'),
     path('sub_project_detail/<int:id>/', sub_project_detail, name='detail_sub_project'),
+    path('sub_project/<int:id>/update/', update_sub_project_fields, name='update_sub_project_fields'),
+    path('sub_project/<int:id>/import/', import_sub_project, name='import_sub_project'),
+    path('sub-project/template/', sub_project_template, name='sub_project_template'),
 
 
 

@@ -80,3 +80,17 @@ class SubProjectForm(forms.ModelForm):
             'title_AMH': forms.TextInput(attrs={'class': 'form-control'}),
             'description': forms.Textarea(attrs={'class': 'form-control'}),
         }
+
+
+class SubProjectDetailForm(forms.ModelForm):
+    """Edit a sub-project's own fields (incl. images) inline on the detail page."""
+    class Meta:
+        model = SubProject
+        fields = ['title_ENG', 'title_AMH', 'description', 'image', 'image_icons']
+        widgets = {
+            'title_ENG': forms.TextInput(attrs={'class': 'form-control'}),
+            'title_AMH': forms.TextInput(attrs={'class': 'form-control'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
+            'image_icons': forms.ClearableFileInput(attrs={'class': 'form-control'}),
+        }

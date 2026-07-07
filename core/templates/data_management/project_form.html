@@ -13,12 +13,12 @@
                             <h5>{% if project %} Edit Project: {{ project.title_ENG }} {% else %} Add New Project {% endif %}</h5>
                         </div>
                         <div class="card-body">
-                            <form method="POST">
+                            <form method="POST" enctype="multipart/form-data">
                                 {% csrf_token %}
                                 {{ form.as_p }}
                                 <div class="mt-4">
                                     <button type="submit" class="btn btn-primary">Save Project</button>
-                                    <a href="{% url 'projects' %}" class="btn btn-secondary">Cancel</a>
+                                    <a href="{% url 'projects_data_management' %}" class="btn btn-secondary">Cancel</a>
                                 </div>
                             </form>
                         </div>

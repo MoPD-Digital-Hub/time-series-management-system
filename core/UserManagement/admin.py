@@ -23,7 +23,7 @@ class CustomUserAdmin(ImportExportModelAdmin, BaseUserAdmin):
     list_display = (
         'email', 'username', 'first_name', 'last_name',
         'is_active', 'is_staff',
-        'is_category_manager', 'is_importer',
+        'is_category_manager', 'is_importer', 'is_project_manager',
         'managed_categories_display',
     )
 
@@ -33,6 +33,7 @@ class CustomUserAdmin(ImportExportModelAdmin, BaseUserAdmin):
         'is_superuser',
         'is_category_manager',
         'is_importer',
+        'is_project_manager',
     )
 
     search_fields = ('email', 'username', 'first_name', 'last_name')
@@ -48,6 +49,7 @@ class CustomUserAdmin(ImportExportModelAdmin, BaseUserAdmin):
                 'is_superuser',
                 'is_category_manager',
                 'is_importer',
+                'is_project_manager',
                 'groups',
                 'user_permissions',
                 'climate_user'
@@ -66,6 +68,7 @@ class CustomUserAdmin(ImportExportModelAdmin, BaseUserAdmin):
                 'password1', 'password2',
                 'is_active', 'is_staff',
                 'is_category_manager',
+                'is_project_manager',
                 'groups', 'user_permissions',
             )
         }),

@@ -505,6 +505,11 @@ from .utils import (
 def is_category_manager(user):
     return user.is_authenticated and user.is_category_manager
 
+
+def is_project_manager(user):
+    """Only project managers (or superusers) may manage projects/sub-projects."""
+    return user.is_authenticated and (user.is_project_manager or user.is_superuser)
+
 @login_required
 @user_passes_test(is_category_manager)
 def verification_dashboard(request):
@@ -878,36 +883,57 @@ def audit_log_view(request):
 
 ############## Projects ############
 
-@login_required(login_url='login')
+# Standard sub-project table columns. New sub-projects are seeded with these
+# headers plus a number of empty rows so the detail grid opens ready to fill.
+SUBPROJECT_HEADERS = [
+    "Name", "Pictures", "Description", "Location", "Amount of investment", "Potential",
+    "Start date", "End date", "Number of beneficiaries",
+    "UDPP-Plan", "UDPP-Performance", "UDPP-Percentage",
+    "UDFP-Plan", "UDFP-Performance", "UDFP-Percentage",
+    "List of major challengs"
+]
+SUBPROJECT_DEFAULT_ROWS = 8
+
+
+def default_subproject_content(empty_rows=SUBPROJECT_DEFAULT_ROWS):
+    """Headers + N blank rows, as the JSON string SubProject.content expects."""
+    blank_row = ["" for _ in SUBPROJECT_HEADERS]
+    content = [SUBPROJECT_HEADERS] + [list(blank_row) for _ in range(empty_rows)]
+    return json.dumps(content)
+
+
+@login_required
+@user_passes_test(is_project_manager, login_url='/data-management/')
 def projects(request):
-    projects = ProjectInitiatives.objects.filter(is_initiative=False)
-    initiatives = ProjectInitiatives.objects.filter(is_initiative=True)
+    # Every ProjectInitiatives acts as a project "category" (Energy, Road, ...).
+    projects = ProjectInitiatives.objects.all().order_by('title_ENG')
     return render(request, 'data_management/projects.html', {
         "projects": projects,
-        "initiatives": initiatives
     })
 
-@login_required(login_url='login')
+@login_required
+@user_passes_test(is_project_manager, login_url='/data-management/')
 def manage_project(request, pk=None):
     # If pk is provided, we are editing; otherwise, adding.
     project = get_object_or_404(ProjectInitiatives, pk=pk) if pk else None
-    
+
     if request.method == 'POST':
-        form = ProjectInitiativesForm(request.POST, instance=project)
+        form = ProjectInitiativesForm(request.POST, request.FILES, instance=project)
         if form.is_valid():
             form.save()
             messages.success(request,'Project add successfully.')
             return redirect('projects_data_management')
     else:
         form = ProjectInitiativesForm(instance=project)
-    
+
     return render(request, 'data_management/project_form.html', {
         'form': form,
         'project': project
     })
 
 
-@login_required(login_url='login')
+@login_required
+@user_passes_test(is_project_manager, login_url='/data-management/')
 def sub_projects(request , id):
     parent_project = ProjectInitiatives.objects.get(id=id)
     if request.method == 'POST':
@@ -916,8 +942,9 @@ def sub_projects(request , id):
         if form.is_valid():
             sub_project = form.save(commit=False)
             sub_project.project = parent_project
+            sub_project.content = default_subproject_content()
             sub_project.save()  # Save the new project
-            return redirect('sub_projects' , id=id)  # Redirect to the list of projects after saving
+            return redirect('sub_projects_data_management' , id=id)  # Redirect to the list of projects after saving
     else:
         form = SubProjectForm()
     projects = SubProject.objects.filter(project__id=id)
@@ -930,20 +957,15 @@ def sub_projects(request , id):
     return render(request , 'data_management/sub_projects.html' , context)
 
 
-@login_required(login_url='login')
+@login_required
+@user_passes_test(is_project_manager, login_url='/data-management/')
 def manage_sub_project(request, parent_id, pk=None):
     parent_project = get_object_or_404(ProjectInitiatives, id=parent_id)
     sub_project = get_object_or_404(SubProject, pk=pk) if pk else None
 
-    # --- Headers only, no row data ---
-    default_headers = [
-        "Name", "Pictures", "Description", "Location", "Amount of investment", "Potential",
-        "Start date", "End date", "Number of beneficiaries",
-        "UDPP-Plan", "UDPP-Performance", "UDPP-Percentage",
-        "UDFP-Plan", "UDFP-Performance", "UDFP-Percentage",
-        "List of major challengs"
-    ]
-    default_content = [default_headers]  # only headers, no empty rows
+    # --- Standard headers + blank rows seeded on creation ---
+    default_headers = SUBPROJECT_HEADERS
+    default_content = json.loads(default_subproject_content())  # headers + blank rows
 
     if request.method == 'POST':
         form = SubProjectForm(request.POST, instance=sub_project)
@@ -951,9 +973,9 @@ def manage_sub_project(request, parent_id, pk=None):
             instance = form.save(commit=False)
             instance.project = parent_project
 
-            # --- Initialize content with headers ONLY if creating new ---
+            # --- Initialize content with headers + blank rows when creating new ---
             if not sub_project:
-                instance.content = json.dumps(default_content)
+                instance.content = default_subproject_content()
 
             instance.save()
             messages.success(request, 'Sub-project saved successfully.')
@@ -981,7 +1003,8 @@ def manage_sub_project(request, parent_id, pk=None):
 
 
 
-@login_required(login_url='login')
+@login_required
+@user_passes_test(is_project_manager, login_url='/data-management/')
 def sub_project_detail(request, id):
     project = get_object_or_404(SubProject, id=id)
 
@@ -1008,14 +1031,115 @@ def sub_project_detail(request, id):
 
     context = {
         "projects": json.dumps(projects_json),
-        "project" : project
+        "project" : project,
+        "field_form": SubProjectDetailForm(instance=project),
     }
     return render(request, "data_management/sub_project_detail.html", context)
 
 
-# @login_required(login_url='login')
+@login_required
+@user_passes_test(is_project_manager, login_url='/data-management/')
+def update_sub_project_fields(request, id):
+    """Save the sub-project's own fields (title/description/images) from the detail page."""
+    sub_project = get_object_or_404(SubProject, id=id)
+    if request.method == 'POST':
+        form = SubProjectDetailForm(request.POST, request.FILES, instance=sub_project)
+        if form.is_valid():
+            form.save()  # content/data are untouched here; save() re-derives data
+            messages.success(request, 'Sub-project details updated.')
+        else:
+            for field, errors in form.errors.items():
+                for error in errors:
+                    messages.error(request, f"{field}: {error}")
+    return redirect('detail_sub_project', id=id)
+
+
+# -------- Excel import / template for sub-project data grid --------
+
+def _read_uploaded_table(uploaded_file):
+    """Return the uploaded sheet as a list of string rows (xlsx or csv)."""
+    name = (uploaded_file.name or "").lower()
+    rows = []
+    if name.endswith(".csv"):
+        import csv, io
+        text = uploaded_file.read().decode("utf-8-sig", errors="replace")
+        for row in csv.reader(io.StringIO(text)):
+            rows.append(["" if c is None else str(c).strip() for c in row])
+    else:
+        import openpyxl
+        wb = openpyxl.load_workbook(uploaded_file, data_only=True)
+        ws = wb.active
+        for row in ws.iter_rows(values_only=True):
+            rows.append(["" if c is None else str(c).strip() for c in row])
+    return rows
+
+
+@login_required
+@user_passes_test(is_project_manager, login_url='/data-management/')
+def import_sub_project(request, id):
+    """Replace a sub-project's data grid from an uploaded Excel/CSV file."""
+    sub_project = get_object_or_404(SubProject, id=id)
+
+    if request.method == 'POST' and request.FILES.get('file'):
+        try:
+            rows = _read_uploaded_table(request.FILES['file'])
+        except Exception:
+            messages.error(request, "Could not read the file. Please upload a valid .xlsx or .csv.")
+            return redirect('detail_sub_project', id=id)
+
+        if not rows:
+            messages.error(request, "The uploaded file is empty.")
+            return redirect('detail_sub_project', id=id)
+
+        # Map the file's columns onto our canonical headers (by name, case-insensitive),
+        # so column order/extra columns in the file don't matter.
+        file_headers = [h.strip() for h in rows[0]]
+        header_lookup = {h.lower(): i for i, h in enumerate(file_headers)}
+
+        content = [list(SUBPROJECT_HEADERS)]
+        for raw in rows[1:]:
+            if not any(cell.strip() for cell in raw):
+                continue  # skip fully blank rows
+            mapped = []
+            for header in SUBPROJECT_HEADERS:
+                idx = header_lookup.get(header.lower())
+                mapped.append(raw[idx] if idx is not None and idx < len(raw) else "")
+            content.append(mapped)
+
+        sub_project.content = json.dumps(content)
+        sub_project.save()  # SubProject.save() re-derives `data` from `content`
+        messages.success(request, f"Imported {len(content) - 1} row(s) from {request.FILES['file'].name}.")
+    else:
+        messages.error(request, "Please choose a file to import.")
+
+    return redirect('detail_sub_project', id=id)
+
+
+@login_required
+@user_passes_test(is_project_manager, login_url='/data-management/')
+def sub_project_template(request):
+    """Download a blank .xlsx with the standard sub-project columns."""
+    import openpyxl
+    from django.http import HttpResponse
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "SubProject"
+    ws.append(list(SUBPROJECT_HEADERS))
+    for _ in range(SUBPROJECT_DEFAULT_ROWS):
+        ws.append(["" for _ in SUBPROJECT_HEADERS])
+
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = 'attachment; filename="sub_project_template.xlsx"'
+    wb.save(response)
+    return response
+
+
+# @login_required
 # @api_view(['POST'])
-# def edit_project(request):    
+# def edit_project(request):
 #     id = request.POST.get('id') 
 #     title_ENG = request.POST.get('title_ENG')
 #     title_AMH = request.POST.get('title_AMH')
@@ -1046,7 +1170,7 @@ def sub_project_detail(request, id):
 #     return Response(response)
 
 
-# @login_required(login_url='login')
+# @login_required
 # @api_view(['POST'])
 # def edit_sub_project(request):    
 #     id = request.POST.get('id') 
@@ -1077,14 +1201,14 @@ def sub_project_detail(request, id):
 
   
 
-# @login_required(login_url='login')
+# @login_required
 # def delete_project(request, id):
 #     project = ProjectInitiatives.objects.get(id=id)    
 #     project.delete()
 #     messages.success(request, '😀 Hello User, Project Successfully Deleted')
 #     return redirect('projects')
 
-# @login_required(login_url='login')
+# @login_required
 # def delete_sub_project(request, id):
 #     project = SubProject.objects.get(id=id)  
 #     parent_id = project.project.id  
