@@ -883,7 +883,14 @@ class ProjectInitiatives(models.Model):
     image = models.FileField(upload_to="media/image" , null=True, blank=True)
     image_icons = models.FileField(upload_to="media/image_icons" , null=True, blank=True)
     is_initiative = models.BooleanField(default=False)
-    content = models.JSONField(null=True , blank=True)  
+    content = models.JSONField(null=True , blank=True)
+    managers = models.ManyToManyField(
+        'UserManagement.CustomUser',
+        related_name='managed_projects',
+        blank=True,
+        verbose_name='Assigned managers',
+        help_text='Category managers allowed to fill this project\'s data.',
+    )
     updated = models.DateTimeField(auto_now=True)
     created = models.DateTimeField(auto_now_add=True)
 

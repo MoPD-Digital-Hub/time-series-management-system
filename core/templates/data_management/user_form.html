@@ -100,6 +100,23 @@
                                 </div>
                             </div>
 
+                            {% if request.user.is_superuser %}
+                            <div class="mb-4">
+                                <label class="form-label">Assigned Projects</label>
+                                <select name="projects" id="projectSelect" multiple>
+                                    {% for project in all_projects %}
+                                        <option value="{{ project.id }}" {% if project.id in assigned_project_ids %}selected{% endif %}>
+                                            {{ project.title_ENG }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                <div class="alert alert-light border-0 small mt-2 py-2 px-3">
+                                    <i class="ti ti-bulb text-warning me-2"></i>
+                                    This user will only be able to fill data for the projects you select.
+                                </div>
+                            </div>
+                            {% endif %}
+
                             <hr class="my-5 opacity-50">
 
                             <div class="d-flex align-items-center justify-content-between">
@@ -130,6 +147,16 @@
                 removeItemButton: true,
                 placeholder: true,
                 placeholderValue: 'Click to select categories...',
+                itemSelectText: '',
+                shouldSort: false,
+            });
+        }
+        const projectEl = document.getElementById('projectSelect');
+        if (projectEl) {
+            new Choices(projectEl, {
+                removeItemButton: true,
+                placeholder: true,
+                placeholderValue: 'Click to select projects...',
                 itemSelectText: '',
                 shouldSort: false,
             });

@@ -182,7 +182,20 @@ class VideoAdmin(ImportExportModelAdmin):
 
 @admin.register(ProjectInitiatives)
 class ProjectInitiativesAdmin(ImportExportModelAdmin):
-    pass
+    list_display = ('title_ENG', 'is_initiative', 'managers_list')
+    list_filter = ('is_initiative',)
+    search_fields = ('title_ENG', 'title_AMH')
+    filter_horizontal = ('managers',)
+
+    def managers_list(self, obj):
+        return ", ".join(m.get_full_name() or m.email for m in obj.managers.all()) or "—"
+    managers_list.short_description = "Assigned managers"
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        if db_field.name == "managers":
+            from UserManagement.models import CustomUser
+            kwargs["queryset"] = CustomUser.objects.filter(is_category_manager=True).order_by('email')
+        return super().formfield_for_manytomany(db_field, request, **kwargs)
 
 
 @admin.register(SubProject)

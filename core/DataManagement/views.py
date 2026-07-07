@@ -507,8 +507,27 @@ def is_category_manager(user):
 
 
 def is_project_manager(user):
-    """Only project managers (or superusers) may manage projects/sub-projects."""
+    """Full project access: superusers and global project managers."""
     return user.is_authenticated and (user.is_project_manager or user.is_superuser)
+
+
+def can_access_projects_section(user):
+    """Who may open the Projects area: full-access users, or a category manager
+    who has been assigned at least one project."""
+    return user.is_authenticated and (
+        user.is_superuser
+        or getattr(user, 'is_project_manager', False)
+        or user.managed_projects.exists()
+    )
+
+
+def user_can_fill_project(user, project):
+    """Whether `user` may fill/edit data for a specific project."""
+    if not user.is_authenticated:
+        return False
+    if user.is_superuser or getattr(user, 'is_project_manager', False):
+        return True
+    return project.managers.filter(pk=user.pk).exists()
 
 @login_required
 @user_passes_test(is_category_manager)
@@ -734,6 +753,13 @@ def manage_user_form(request, user_id=None):
         for cat_id in selected_categories:
             CategoryAssignment.objects.create(manager=target_user, category_id=cat_id)
 
+        # Handle Project Assignments (superuser only)
+        if user.is_superuser:
+            selected_projects = request.POST.getlist('projects')
+            target_user.managed_projects.set(
+                ProjectInitiatives.objects.filter(id__in=selected_projects, is_initiative=False)
+            )
+
         messages.success(request, f"User {target_user.get_full_name()} saved successfully.")
         return redirect('user_management_dashboard')
 
@@ -741,6 +767,8 @@ def manage_user_form(request, user_id=None):
         'instance': instance,
         'all_topics': available_topics,
         'assigned_cat_ids': instance.managed_categories.values_list('category_id', flat=True) if instance else [],
+        'all_projects': ProjectInitiatives.objects.filter(is_initiative=False).order_by('title_ENG'),
+        'assigned_project_ids': list(instance.managed_projects.values_list('id', flat=True)) if instance else [],
         'title': "Edit User" if instance else "Add New User"
     }
     return render(request, 'data_management/user_form.html', context)
@@ -903,10 +931,13 @@ def default_subproject_content(empty_rows=SUBPROJECT_DEFAULT_ROWS):
 
 
 @login_required
-@user_passes_test(is_project_manager, login_url='/data-management/')
+@user_passes_test(can_access_projects_section, login_url='/data-management/')
 def projects(request):
-    # Every ProjectInitiatives acts as a project "category" (Energy, Road, ...).
-    projects = ProjectInitiatives.objects.all().order_by('title_ENG')
+    # Only real projects (not initiatives) are listed here.
+    projects = ProjectInitiatives.objects.filter(is_initiative=False).order_by('title_ENG')
+    # Full-access users see all; assigned category managers see only theirs.
+    if not (request.user.is_superuser or request.user.is_project_manager):
+        projects = projects.filter(managers=request.user)
     return render(request, 'data_management/projects.html', {
         "projects": projects,
     })
@@ -933,9 +964,11 @@ def manage_project(request, pk=None):
 
 
 @login_required
-@user_passes_test(is_project_manager, login_url='/data-management/')
 def sub_projects(request , id):
-    parent_project = ProjectInitiatives.objects.get(id=id)
+    parent_project = get_object_or_404(ProjectInitiatives, id=id)
+    if not user_can_fill_project(request.user, parent_project):
+        messages.error(request, "You are not assigned to this project.")
+        return redirect('projects_data_management')
     if request.method == 'POST':
         # Handle form submission for adding a new project
         form = SubProjectForm(request.POST)
@@ -958,9 +991,11 @@ def sub_projects(request , id):
 
 
 @login_required
-@user_passes_test(is_project_manager, login_url='/data-management/')
 def manage_sub_project(request, parent_id, pk=None):
     parent_project = get_object_or_404(ProjectInitiatives, id=parent_id)
+    if not user_can_fill_project(request.user, parent_project):
+        messages.error(request, "You are not assigned to this project.")
+        return redirect('projects_data_management')
     sub_project = get_object_or_404(SubProject, pk=pk) if pk else None
 
     # --- Standard headers + blank rows seeded on creation ---
@@ -1004,9 +1039,13 @@ def manage_sub_project(request, parent_id, pk=None):
 
 
 @login_required
-@user_passes_test(is_project_manager, login_url='/data-management/')
 def sub_project_detail(request, id):
     project = get_object_or_404(SubProject, id=id)
+    if not user_can_fill_project(request.user, project.project):
+        if request.method == "POST":
+            return JsonResponse({"error": "Not allowed"}, status=403)
+        messages.error(request, "You are not assigned to this project.")
+        return redirect('projects_data_management')
 
     if request.method == "POST":
         try:
@@ -1038,10 +1077,12 @@ def sub_project_detail(request, id):
 
 
 @login_required
-@user_passes_test(is_project_manager, login_url='/data-management/')
 def update_sub_project_fields(request, id):
     """Save the sub-project's own fields (title/description/images) from the detail page."""
     sub_project = get_object_or_404(SubProject, id=id)
+    if not user_can_fill_project(request.user, sub_project.project):
+        messages.error(request, "You are not assigned to this project.")
+        return redirect('projects_data_management')
     if request.method == 'POST':
         form = SubProjectDetailForm(request.POST, request.FILES, instance=sub_project)
         if form.is_valid():
@@ -1075,10 +1116,12 @@ def _read_uploaded_table(uploaded_file):
 
 
 @login_required
-@user_passes_test(is_project_manager, login_url='/data-management/')
 def import_sub_project(request, id):
     """Replace a sub-project's data grid from an uploaded Excel/CSV file."""
     sub_project = get_object_or_404(SubProject, id=id)
+    if not user_can_fill_project(request.user, sub_project.project):
+        messages.error(request, "You are not assigned to this project.")
+        return redirect('projects_data_management')
 
     if request.method == 'POST' and request.FILES.get('file'):
         try:
@@ -1116,7 +1159,7 @@ def import_sub_project(request, id):
 
 
 @login_required
-@user_passes_test(is_project_manager, login_url='/data-management/')
+@user_passes_test(can_access_projects_section, login_url='/data-management/')
 def sub_project_template(request):
     """Download a blank .xlsx with the standard sub-project columns."""
     import openpyxl

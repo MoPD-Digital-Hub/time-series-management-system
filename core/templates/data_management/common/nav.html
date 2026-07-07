@@ -191,7 +191,7 @@
                 </li>
                 {% endif %}
 
-                {% if request.user.is_project_manager or request.user.is_superuser %}
+                {% if request.user.is_project_manager or request.user.is_superuser or request.user.managed_projects.exists %}
                 <li class="pc-item {% if request.resolver_match.url_name == 'projects_data_management' %}active{% endif %}">
                     <a href="{% url 'projects_data_management' %}" class="pc-link">
                         <span class="pc-micon"><i class="fa-solid fa-diagram-project"></i></span>
