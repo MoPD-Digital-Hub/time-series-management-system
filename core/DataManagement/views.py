@@ -348,32 +348,56 @@ def data_entry(request):
         indicators_page = paginator.page(paginator.num_pages)
 
     # ----------------------------
-    # Time dimensions
+    # Time dimensions (dynamic, navigable window of years by Ethiopian year)
     # ----------------------------
-    all_years = DataPoint.objects.all().order_by('-year_EC')
-    years_annual = all_years[:20]
-    years_quarterly = all_years[:10]
-    years_monthly = all_years[:5]
+    from django.db.models import Max
+    ANNUAL_WIN, QUARTER_WIN, MONTH_WIN, STEP = 10, 6, 3, 5
+
+    latest = DataPoint.objects.aggregate(mx=Max('year_EC'))['mx']
+    default_end = latest or 2017
+    try:
+        year_end = int(request.GET.get('yend', default_end))
+    except (TypeError, ValueError):
+        year_end = default_end
+
+    def year_window(win):
+        # Ascending list ending at year_end; GC derived like DataPoint.save().
+        return [{'ec': y, 'gc': f'{y + 7}/{y + 8}'}
+                for y in range(year_end - win + 1, year_end + 1)]
+
+    years_annual = year_window(ANNUAL_WIN)
+    years_quarterly = year_window(QUARTER_WIN)
+    years_monthly = year_window(MONTH_WIN)
+
+    # Prev/Next links preserve the current filters (topic, category, ...).
+    nav = request.GET.copy()
+    nav['yend'] = year_end - STEP
+    years_prev_url = '?' + nav.urlencode()
+    nav['yend'] = year_end + STEP
+    years_next_url = '?' + nav.urlencode()
 
     quarters = Quarter.objects.all().order_by('number')
     months = Month.objects.all().order_by('number')
 
     # ----------------------------
-    # Data maps
+    # Data maps (keyed by year_EC so any year renders, even unsaved ones)
     # ----------------------------
     annual_map = {}
-    for row in AnnualData.objects.filter(indicator__in=indicators_page):
-        annual_map.setdefault(row.indicator_id, {})[row.for_datapoint_id] = row.performance
+    for row in AnnualData.objects.filter(indicator__in=indicators_page).select_related('for_datapoint'):
+        if row.for_datapoint:
+            annual_map.setdefault(row.indicator_id, {})[row.for_datapoint.year_EC] = row.performance
 
     quarter_map = {}
-    for row in QuarterData.objects.filter(indicator__in=indicators_page):
-        quarter_map.setdefault(row.indicator_id, {}) \
-                   .setdefault(row.for_datapoint_id, {})[row.for_quarter_id] = row.performance
+    for row in QuarterData.objects.filter(indicator__in=indicators_page).select_related('for_datapoint'):
+        if row.for_datapoint:
+            quarter_map.setdefault(row.indicator_id, {}) \
+                       .setdefault(row.for_datapoint.year_EC, {})[row.for_quarter_id] = row.performance
 
     month_map = {}
-    for row in MonthData.objects.filter(indicator__in=indicators_page):
-        month_map.setdefault(row.indicator_id, {}) \
-                 .setdefault(row.for_datapoint_id, {})[row.for_month_id] = row.performance
+    for row in MonthData.objects.filter(indicator__in=indicators_page).select_related('for_datapoint'):
+        if row.for_datapoint:
+            month_map.setdefault(row.indicator_id, {}) \
+                     .setdefault(row.for_datapoint.year_EC, {})[row.for_month_id] = row.performance
 
     context = {
         'topics': topics_qs,
@@ -383,6 +407,9 @@ def data_entry(request):
         'years_annual': years_annual,
         'years_quarterly': years_quarterly,
         'years_monthly': years_monthly,
+        'year_end': year_end,
+        'years_prev_url': years_prev_url,
+        'years_next_url': years_next_url,
         'quarters': quarters,
         'months': months,
         'annual_map': annual_map,

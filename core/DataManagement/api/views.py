@@ -22,7 +22,7 @@ def save_indicator_data_bulk(request):
 
         for item in data_list:
             indicator_id = item.get('indicator_id')
-            year_id = item.get('year_id')
+            year_ec = item.get('year_ec') or item.get('year_id')  # year_ec preferred
             quarter_id = item.get('quarter_id')
             month_id = item.get('month_id')
             value = item.get('value')
@@ -33,7 +33,8 @@ def save_indicator_data_bulk(request):
                 continue
 
             indicator = Indicator.objects.get(id=indicator_id)
-            datapoint = DataPoint.objects.get(id=year_id)
+            # Resolve (or create) the year by Ethiopian year so any year works.
+            datapoint, _ = DataPoint.objects.get_or_create(year_EC=int(year_ec))
 
             if type_ == "annual":
                 obj, created = AnnualData.objects.update_or_create(

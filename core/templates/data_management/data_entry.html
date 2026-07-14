@@ -126,24 +126,33 @@
 
             <!-- Data Tabs -->
             <div class="card shadow-sm">
-                <div class="card-header bg-white">
-                    <ul class="nav nav-tabs" id="dataEntryTabs" role="tablist">
+                <div class="card-header bg-white d-flex justify-content-between align-items-end flex-wrap gap-2">
+                    <ul class="nav nav-tabs card-header-tabs mb-0" id="dataEntryTabs" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active" id="annual-tab" data-bs-toggle="tab" data-bs-target="#annual-pane" type="button" role="tab" aria-controls="annual-pane" aria-selected="true">
-                                Annual (20 Years)
+                                Annual
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="quarterly-tab" data-bs-toggle="tab" data-bs-target="#quarterly-pane" type="button" role="tab" aria-controls="quarterly-pane" aria-selected="false">
-                                Quarterly (10 Years)
+                                Quarterly
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="monthly-tab" data-bs-toggle="tab" data-bs-target="#monthly-pane" type="button" role="tab" aria-controls="monthly-pane" aria-selected="false">
-                                Monthly (5 Years)
+                                Monthly
                             </button>
                         </li>
                     </ul>
+                    <div class="d-flex align-items-center gap-2 pb-1">
+                        <a href="{{ years_prev_url }}" class="btn btn-outline-secondary btn-sm" title="Show older years">
+                            <i class="fa fa-chevron-left me-1"></i> Older
+                        </a>
+                        <span class="badge bg-light-primary text-primary">Ending {{ year_end }} EC</span>
+                        <a href="{{ years_next_url }}" class="btn btn-outline-secondary btn-sm" title="Show newer years">
+                            Newer <i class="fa fa-chevron-right ms-1"></i>
+                        </a>
+                    </div>
                 </div>
 
                 <div class="card-body">
@@ -161,7 +170,7 @@
                                             <th class="sticky-col">Indicator Title</th>
                                             <th class="sticky-col">Categories </th>
                                             {% for yr in years_annual %}
-                                                <th class="text-center">{{ yr.year_EC }}</th>
+                                                <th class="text-center">{{ yr.ec }}<div class="text-muted fw-normal" style="font-size:.68rem;">{{ yr.gc }}</div></th>
                                             {% endfor %}
                                         </tr>
                                     </thead>
@@ -183,9 +192,9 @@
                                                 </td>
                                                 {% for yr in years_annual %}
                                                     <td class="text-center">
-                                                        <input type="number" step="any" class="data-input" 
-                                                            data-indicator="{{ ind.id }}" data-year="{{ yr.id }}" data-type="annual"
-                                                            value="{% with val=annual_map|get_item:ind.id|get_item:yr.id %}{{ val|default:'' }}{% endwith %}"
+                                                        <input type="number" step="any" class="data-input"
+                                                            data-indicator="{{ ind.id }}" data-year-ec="{{ yr.ec }}" data-type="annual"
+                                                            value="{% with val=annual_map|get_item:ind.id|get_item:yr.ec %}{{ val|default:'' }}{% endwith %}"
                                                             onchange="saveData(this)">
                                                     </td>
                                                 {% endfor %}
@@ -209,7 +218,7 @@
                                             <th class="sticky-col">Categories</th>
                                             {% for yr in years_quarterly %}
                                                 {% for q in quarters %}
-                                                    <th class="text-center">{{ yr.year_EC }} <span class="badge bg-info text-dark">{{ q.title_ENG }}</span></th>
+                                                    <th class="text-center">{{ yr.ec }} <span class="badge bg-info text-dark">{{ q.title_ENG }}</span></th>
                                                 {% endfor %}
                                             {% endfor %}
                                         </tr>
@@ -234,8 +243,8 @@
                                                     {% for q in quarters %}
                                                         <td class="text-center">
                                                             <input type="number" step="any" class="data-input"
-                                                                data-indicator="{{ ind.id }}" data-year="{{ yr.id }}" data-quarter="{{ q.id }}" data-type="quarter"
-                                                                value="{% with yr_map=quarter_map|get_item:ind.id %}{% with q_map=yr_map|get_item:yr.id %}{{ q_map|get_item:q.id|default:'' }}{% endwith %}{% endwith %}"
+                                                                data-indicator="{{ ind.id }}" data-year-ec="{{ yr.ec }}" data-quarter="{{ q.id }}" data-type="quarter"
+                                                                value="{% with yr_map=quarter_map|get_item:ind.id %}{% with q_map=yr_map|get_item:yr.ec %}{{ q_map|get_item:q.id|default:'' }}{% endwith %}{% endwith %}"
                                                                 onchange="saveData(this)">
                                                         </td>
                                                     {% endfor %}
@@ -261,7 +270,7 @@
                                             {% for yr in years_monthly %}
                                                 {% for m in months %}
                                                     <th class="text-center">
-                                                        <div class="small fw-bold">{{ yr.year_EC }}</div>
+                                                        <div class="small fw-bold">{{ yr.ec }}</div>
                                                         <div class="text-muted" style="font-size: 0.7rem;">{{ m.month_AMH }}</div>
                                                     </th>
                                                 {% endfor %}
@@ -288,8 +297,8 @@
                                                     {% for m in months %}
                                                         <td class="text-center">
                                                             <input type="number" step="any" class="data-input"
-                                                                data-indicator="{{ ind.id }}" data-year="{{ yr.id }}" data-month="{{ m.id }}" data-type="month"
-                                                                value="{% with yr_map=month_map|get_item:ind.id %}{% with m_map=yr_map|get_item:yr.id %}{{ m_map|get_item:m.id|default:'' }}{% endwith %}{% endwith %}"
+                                                                data-indicator="{{ ind.id }}" data-year-ec="{{ yr.ec }}" data-month="{{ m.id }}" data-type="month"
+                                                                value="{% with yr_map=month_map|get_item:ind.id %}{% with m_map=yr_map|get_item:yr.ec %}{{ m_map|get_item:m.id|default:'' }}{% endwith %}{% endwith %}"
                                                                 onchange="saveData(this)">
                                                         </td>
                                                     {% endfor %}
@@ -394,6 +403,32 @@
 
 });
 
+// Save a single cell on change (auto-save).
+function saveData(input) {
+    const raw = input.value.trim();
+    const payload = [{
+        indicator_id: input.dataset.indicator,
+        year_ec: input.dataset.yearEc,
+        quarter_id: input.dataset.quarter || null,
+        month_id: input.dataset.month || null,
+        value: raw === "" ? null : parseFloat(raw),
+        type: input.dataset.type
+    }];
+    if (payload[0].value === null) return;  // nothing to save for an empty cell
+    fetch('/data-management/api/save-indicator-data-bulk/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ data: payload })
+    })
+    .then(res => res.json())
+    .then(res => {
+        input.classList.remove('is-invalid');
+        input.classList.add('is-valid');
+        setTimeout(() => input.classList.remove('is-valid'), 1200);
+    })
+    .catch(() => { input.classList.add('is-invalid'); });
+}
+
 function bulkSave(tabType) {
     let selector;
     if (tabType === 'annual') selector = '#annual-pane .data-input';
@@ -411,7 +446,7 @@ function bulkSave(tabType) {
 
         data.push({
             indicator_id: input.dataset.indicator,
-            year_id: input.dataset.year,
+            year_ec: input.dataset.yearEc,
             quarter_id: input.dataset.quarter || null,
             month_id: input.dataset.month || null,
             value: value,
