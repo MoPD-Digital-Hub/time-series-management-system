@@ -351,7 +351,7 @@ def data_entry(request):
     # Time dimensions (dynamic, navigable window of years by Ethiopian year)
     # ----------------------------
     from django.db.models import Max
-    ANNUAL_WIN, QUARTER_WIN, MONTH_WIN, STEP = 10, 6, 3, 5
+    ANNUAL_WIN, QUARTER_WIN, MONTH_WIN, STEP = 5, 1, 1, 5
 
     latest = DataPoint.objects.aggregate(mx=Max('year_EC'))['mx']
     default_end = latest or 2017
