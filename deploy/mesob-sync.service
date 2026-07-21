@@ -6,7 +6,6 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=/mnt/data/time-series-management-system/core
-# Additive by default (never overwrites existing rows). Once the --dry-run
-# matches are verified on the server, append --update-current here so the
-# current quarter/year figure is refreshed to its end-of-period value.
-ExecStart=/mnt/data/time-series-management-system/.venv/bin/python manage.py sync_mesob --annual --quarter --regions
+# --update-current makes the API authoritative: it overwrites the current
+# period's values (national + regional) each run. Indicators are never modified.
+ExecStart=/mnt/data/time-series-management-system/.venv/bin/python manage.py sync_mesob --annual --quarter --regions --update-current

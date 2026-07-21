@@ -1,26 +1,18 @@
 """
 Snapshot the MESOB DPMES Statistics API into TSMS as time-series data.
 
-The API only exposes CURRENT cumulative totals (no history), so this command
-takes a point-in-time snapshot and stamps it against the current Ethiopian
-period. It can write annual (AnnualData) and/or quarterly (QuarterData) figures,
-for the national indicators and (optionally) their regional children.
+Maps the API metrics onto the EXISTING indicators (national + regional children)
+and writes AnnualData / QuarterData. It NEVER creates or modifies indicators —
+only the data values are written. With --update-current it OVERWRITES the value
+for the target period; without it, it only fills empty periods (additive).
 
-It NEVER creates topics, categories or indicators. Metrics are matched to
-EXISTING indicators:
-  * National -> the 5 national indicators under the MESOB topic
-    (settings.MESOB_TOPIC_ID, or a topic named "mesob"), matched by title or
-    pinned via settings.MESOB_INDICATOR_MAP (JSON {metric: code}).
-  * Regional -> the children of each national indicator (indicator.parent),
-    matched to each API region by region name.
+    python manage.py sync_mesob --annual --regions --dry-run
+    python manage.py sync_mesob --annual --regions --update-current   # overwrite
+    python manage.py sync_mesob --annual --quarter --regions --update-current
 
-Writing is ADDITIVE and NON-DESTRUCTIVE: a snapshot is stored only if one does
-not already exist for that indicator + period. Existing rows are left untouched
-unless --update-current is passed. Run --dry-run first to review every match.
-
-    python manage.py sync_mesob --annual --quarter --regions --dry-run
-    python manage.py sync_mesob --annual --quarter --regions          # additive
-    python manage.py sync_mesob --annual --update-current             # refresh year
+Mappings can be overridden in the environment:
+    MESOB_NATIONAL_MAP  = {"numberOfInstitutions": "MSN-01", ...}
+    MESOB_REGIONAL_MAP  = {"numberOfInstitutions": "MSR-01", ...}   (parent codes)
 """
 import json
 from datetime import date
@@ -30,106 +22,114 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from ethiopian_date_converter.ethiopian_date_convertor import to_ethiopian, EthDate
-from Base.models import Topic, Indicator, DataPoint, Quarter, AnnualData, QuarterData
+from Base.models import Indicator, DataPoint, Quarter, AnnualData, QuarterData
 
-# (api field, human label, [title keywords], most-specific first)
-METRICS = [
-    ("averageCustomerSatisfactionRate", "Customer Satisfaction Rate", ["satisfaction"]),
-    ("numberOfMesobCenters", "Number of MESOB Centers", ["mesob center", "center"]),
-    ("numberOfInstitutions", "Number of Service-Delivering Institutions", ["institution"]),
-    ("numberOfCustomersServed", "Number of Customers Served", ["served", "customer"]),
-    ("numberOfServices", "Number of Available Services", ["available service", "service"]),
-]
+LABELS = {
+    "numberOfMesobCenters": "Centers",
+    "numberOfInstitutions": "Institutions",
+    "numberOfServices": "Services",
+    "numberOfCustomersServed": "Customers served",
+    "averageCustomerSatisfactionRate": "Satisfaction rate",
+}
 
-REGION_STOPWORDS = ["city administration", "administration", "region", "city"]
+# API metric -> national indicator code (verified against topic 16)
+NATIONAL_MAP = {
+    "numberOfInstitutions": "MSN-01",
+    "numberOfServices": "MSN-02",
+    "numberOfCustomersServed": "MSN-04",
+    "averageCustomerSatisfactionRate": "MSN-09",
+    "numberOfMesobCenters": "MSR-10",   # no national centers KPI; MSR-10 holds the total
+}
+
+# API metric -> regional PARENT indicator code (its children are the regions).
+# No regional satisfaction indicator exists, so satisfaction is national-only.
+REGIONAL_MAP = {
+    "numberOfInstitutions": "MSR-01",
+    "numberOfServices": "MSR-02",
+    "numberOfCustomersServed": "MSR-04",
+    "numberOfMesobCenters": "MSR-10",
+}
+
+# normalized API region name -> normalized system child title (only where they differ)
+REGION_ALIASES = {
+    "gambela": "gambella",
+    "somali": "somale",
+    "southwest ethiopia": "south west",
+}
 
 
-def _norm_region(name):
-    n = (name or "").lower()
-    for sw in REGION_STOPWORDS:
-        n = n.replace(sw, " ")
-    return " ".join(n.split())
+def _norm(s):
+    s = (s or "").lower().replace("-", " ")
+    for w in ("city administration", "administration", "region", "city"):
+        s = s.replace(w, " ")
+    return " ".join(s.split())
 
 
 class Command(BaseCommand):
-    help = "Snapshot MESOB stats onto EXISTING national + regional indicators (additive)."
+    help = "Overwrite MESOB indicator data (national + regional) from the API."
 
     def add_arguments(self, parser):
-        parser.add_argument('--annual', action='store_true',
-                            help='Write into AnnualData for the current EC year.')
-        parser.add_argument('--quarter', nargs='?', type=int, const=0, default=None,
-                            help='Write into QuarterData (optional quarter 1-4; auto if omitted).')
-        parser.add_argument('--regions', action='store_true',
-                            help='Also sync each region to the regional child indicators.')
+        parser.add_argument('--annual', action='store_true')
+        parser.add_argument('--quarter', nargs='?', type=int, const=0, default=None)
+        parser.add_argument('--regions', action='store_true')
         parser.add_argument('--year-ec', type=int, default=None)
         parser.add_argument('--update-current', action='store_true',
-                            help='Overwrite the period if it already exists (default: never).')
-        parser.add_argument('--dry-run', action='store_true',
-                            help='Fetch and show every match without writing anything.')
+                            help='Overwrite existing values for the target period.')
+        parser.add_argument('--dry-run', action='store_true')
 
-    # ---- national indicator matching ----
-    def _national_mapping(self):
-        topic_id = getattr(settings, 'MESOB_TOPIC_ID', None)
-        if topic_id:
-            pool = list(Indicator.objects.filter(for_category__topic_id=topic_id).distinct())
-        else:
-            topics = Topic.objects.filter(title_ENG__icontains='mesob')
-            pool = list(Indicator.objects.filter(for_category__topic__in=topics).distinct())
-
-        # explicit code pins take priority
-        pins = {}
-        raw = getattr(settings, 'MESOB_INDICATOR_MAP', '') or ''
+    def _load_map(self, env_name, default):
+        raw = getattr(settings, env_name, '') or ''
         if raw.strip():
             try:
-                pins = json.loads(raw)
+                return json.loads(raw)
             except ValueError:
-                self.stderr.write(self.style.WARNING('MESOB_INDICATOR_MAP is not valid JSON — ignored.'))
+                self.stderr.write(self.style.WARNING(f'{env_name} is not valid JSON — using defaults.'))
+        return dict(default)
 
-        mapping = {}
-        by_code = {i.code: i for i in pool if i.code}
-        for api_field, _label, keywords in METRICS:
-            if api_field in pins and pins[api_field] in by_code:
-                ind = by_code[pins[api_field]]
-                mapping[api_field] = ind
-                if ind in pool:
-                    pool.remove(ind)
-        for api_field, _label, keywords in METRICS:
-            if api_field in mapping:
-                continue
-            found = next((i for i in pool
-                          if any(kw in (i.title_ENG or '').lower() for kw in keywords)), None)
-            if found:
-                mapping[api_field] = found
-                pool.remove(found)
-        return mapping, pool
+    def _by_code(self, code):
+        return Indicator.objects.filter(code=code).first()
 
-    def _region_writes(self, mapping, regions_data):
-        """Return [(indicator, api_field, value, label)] for regional children."""
-        writes, unmatched = [], []
-        for api_field, _label, _kw in METRICS:
-            parent = mapping.get(api_field)
-            if not parent:
-                continue
-            children = list(parent.children.all())
-            for reg in regions_data:
-                rname = (reg.get('region') or {}).get('name') or ''
-                core = _norm_region(rname)
-                value = (reg.get('metrics') or {}).get(api_field)
-                if not core or value is None:
+    def _build_writes(self, national_metrics, regions_data, do_regions):
+        """Return ([(indicator, value, label)], warnings)."""
+        writes, warn = [], []
+        nat_map = self._load_map('MESOB_NATIONAL_MAP', NATIONAL_MAP)
+        reg_map = self._load_map('MESOB_REGIONAL_MAP', REGIONAL_MAP)
+
+        # national
+        for metric, code in nat_map.items():
+            ind = self._by_code(code)
+            val = national_metrics.get(metric)
+            if ind and val is not None:
+                writes.append((ind, val, f"national/{LABELS.get(metric, metric)} [{code}]"))
+            elif not ind:
+                warn.append(f"national {metric}: indicator {code} not found")
+
+        # regional (children of each regional parent)
+        if do_regions:
+            for metric, parent_code in reg_map.items():
+                parent = self._by_code(parent_code)
+                if not parent:
+                    warn.append(f"regional {metric}: parent {parent_code} not found")
                     continue
-                child = next((c for c in children
-                              if core in (c.title_ENG or '').lower()), None)
-                if child:
-                    writes.append((child, api_field, value, f"{rname}"))
-                else:
-                    unmatched.append((api_field, rname))
-        return writes, unmatched
+                children = list(parent.children.all())
+                for reg in regions_data:
+                    rname = (reg.get('region') or {}).get('name') or ''
+                    val = (reg.get('metrics') or {}).get(metric)
+                    if val is None:
+                        continue
+                    target = REGION_ALIASES.get(_norm(rname), _norm(rname))
+                    child = next((c for c in children if _norm(c.title_ENG) == target), None)
+                    if child:
+                        writes.append((child, val, f"{rname}/{LABELS.get(metric, metric)}"))
+                    elif _norm(rname) not in ("federal mesob",):
+                        warn.append(f"region '{rname}' ({metric}): no child under {parent_code}")
+        return writes, warn
 
-    def _apply(self, model, datapoint, extra_lookup, writes, update_current):
+    def _apply(self, model, datapoint, extra, writes, update_current):
         created = updated = skipped = 0
-        for indicator, _field, value, _label in writes:
+        for indicator, value, _label in writes:
             obj, was_created = model.objects.get_or_create(
-                indicator=indicator, for_datapoint=datapoint, **extra_lookup,
+                indicator=indicator, for_datapoint=datapoint, **extra,
                 defaults={'performance': value, 'is_verified': True},
             )
             if was_created:
@@ -167,13 +167,6 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR(f'Quarter {q_num} not configured.'))
                 return
 
-        mapping, _pool = self._national_mapping()
-        if not mapping:
-            self.stderr.write(self.style.ERROR(
-                'No MESOB indicators matched. Set MESOB_TOPIC_ID / MESOB_INDICATOR_MAP.'))
-            return
-
-        # one /all call gives national + per-region metrics
         try:
             resp = requests.get(f"{base}/all", headers={'x-api-key': key}, timeout=30)
             resp.raise_for_status()
@@ -184,39 +177,27 @@ class Command(BaseCommand):
 
         national_metrics = (data.get('nationalFederal') or {}).get('metrics') or {}
         regions_data = data.get('regions') or []
+        writes, warnings = self._build_writes(national_metrics, regions_data, opts['regions'])
 
-        # build the national writes
-        national_writes = [(mapping[f], f, national_metrics.get(f), 'national')
-                           for f, _l, _k in METRICS if mapping.get(f) and national_metrics.get(f) is not None]
+        mode = "OVERWRITE" if opts['update_current'] else "additive"
+        self.stdout.write(self.style.MIGRATE_HEADING(
+            f"EC {year_ec} [{mode}] — {len(writes)} value(s), {len(warnings)} warning(s):"))
+        for ind, val, label in writes:
+            self.stdout.write(f"    {label}: {val}  ->  [{ind.code or ind.id}] {ind.title_ENG}")
+        for w in warnings:
+            self.stdout.write(self.style.WARNING(f"    ! {w}"))
 
-        region_writes, region_unmatched = ([], [])
-        if opts['regions']:
-            region_writes, region_unmatched = self._region_writes(mapping, regions_data)
-
-        # ---- report ----
-        self.stdout.write(self.style.MIGRATE_HEADING("National:"))
-        for ind, field, val, _ in national_writes:
-            self.stdout.write(f"    {field}: {val}  ->  [{ind.code or ind.id}] {ind.title_ENG}")
-        if opts['regions']:
-            self.stdout.write(self.style.MIGRATE_HEADING(
-                f"Regional ({len(region_writes)} matched, {len(region_unmatched)} unmatched):"))
-            for ind, field, val, label in region_writes:
-                self.stdout.write(f"    {label} / {field}: {val}  ->  [{ind.code or ind.id}] {ind.title_ENG}")
-            for field, rname in region_unmatched:
-                self.stdout.write(self.style.WARNING(f"    {rname} / {field}: (no child indicator — skipped)"))
-
-        all_writes = national_writes + region_writes
         if opts['dry_run']:
-            self.stdout.write(self.style.WARNING(f'Dry run - {len(all_writes)} value(s) would be written.'))
+            self.stdout.write(self.style.WARNING('Dry run - nothing written.'))
             return
 
         datapoint, _ = DataPoint.objects.get_or_create(year_EC=year_ec)
         if do_annual:
-            c, u, s = self._apply(AnnualData, datapoint, {}, all_writes, opts['update_current'])
+            c, u, s = self._apply(AnnualData, datapoint, {}, writes, opts['update_current'])
             self.stdout.write(self.style.SUCCESS(f"AnnualData EC {year_ec}: created={c}, updated={u}, skipped={s}."))
         if do_quarter:
             c, u, s = self._apply(QuarterData, datapoint, {'for_quarter': quarter_obj},
-                                  all_writes, opts['update_current'])
+                                  writes, opts['update_current'])
             self.stdout.write(self.style.SUCCESS(
                 f"QuarterData EC {year_ec} Q{quarter_obj.number}: created={c}, updated={u}, skipped={s}."))
-        self.stdout.write(self.style.SUCCESS("Done. No indicators were created."))
+        self.stdout.write(self.style.SUCCESS("Done. Indicators were not modified."))
