@@ -198,6 +198,15 @@ EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=False, cast=bool)
 
 
+# MESOB DPMES Statistics API (external integration)
+MESOB_API_BASE = config('MESOB_API_BASE', default='https://dashboardapi.mesobcenter.et/api/v1/statistics')
+MESOB_API_KEY = config('MESOB_API_KEY', default='')
+# Topic that already holds the MESOB KPI indicators (deployed: 16). The sync
+# command matches API metrics to existing indicators under this topic and never
+# creates new ones. Leave blank to fall back to any topic named "MESOB".
+MESOB_TOPIC_ID = config('MESOB_TOPIC_ID', default='', cast=lambda v: int(v) if str(v).strip() else None)
+
+
 
 CKEDITOR_UPLOAD_PATH = "ckeditor/"
 # ####log
