@@ -205,6 +205,10 @@ MESOB_API_KEY = config('MESOB_API_KEY', default='')
 # command matches API metrics to existing indicators under this topic and never
 # creates new ones. Leave blank to fall back to any topic named "MESOB".
 MESOB_TOPIC_ID = config('MESOB_TOPIC_ID', default='', cast=lambda v: int(v) if str(v).strip() else None)
+# Optional JSON to pin national metrics to exact indicator codes, e.g.
+# {"numberOfMesobCenters": "MSN-10", "numberOfInstitutions": "MSN-01"}.
+# Anything not pinned falls back to title matching.
+MESOB_INDICATOR_MAP = config('MESOB_INDICATOR_MAP', default='')
 
 
 
