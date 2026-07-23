@@ -60,12 +60,11 @@
             <!-- Filters -->
             <div class="card mb-4 shadow-sm border-0">
                 <div class="card-body">
-                    <form method="POST" class="row g-3 align-items-end">
-                        {% csrf_token %}
-
-                        <!-- Preserve topic & category -->
-                        <input type="hidden" name="topic" value="{{ selected_topic }}">
-                        <input type="hidden" name="category" value="{{ selected_category }}">
+                    <form method="GET" class="row g-3 align-items-end">
+                        <!-- Preserve topic, category and the current year window -->
+                        <input type="hidden" name="topic" value="{{ selected_topic|default_if_none:'' }}">
+                        <input type="hidden" name="category" value="{{ selected_category|default_if_none:'' }}">
+                        <input type="hidden" name="yend" value="{{ year_end }}">
 
                         <div class="col-md-3">
                             <label class="form-label fw-bold">1. Strategic Topic</label>
@@ -315,7 +314,7 @@
                                 <ul class="pagination justify-content-center">
                                     {% if page_obj.has_previous %}
                                     <li class="page-item">
-                                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Previous">
+                                        <a class="page-link" href="?{{ base_qs }}{% if base_qs %}&amp;{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous">
                                         &laquo;
                                         </a>
                                     </li>
@@ -327,13 +326,13 @@
                                     {% if page_obj.number == num %}
                                         <li class="page-item active"><span class="page-link">{{ num }}</span></li>
                                     {% else %}
-                                        <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                                        <li class="page-item"><a class="page-link" href="?{{ base_qs }}{% if base_qs %}&amp;{% endif %}page={{ num }}">{{ num }}</a></li>
                                     {% endif %}
                                     {% endfor %}
 
                                     {% if page_obj.has_next %}
                                     <li class="page-item">
-                                        <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Next">
+                                        <a class="page-link" href="?{{ base_qs }}{% if base_qs %}&amp;{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next">
                                         &raquo;
                                         </a>
                                     </li>
@@ -398,18 +397,24 @@
     new Choices(topicEl, { searchEnabled: true });
     new Choices(categoryEl, { searchEnabled: true });
 
-    // Topic change → GET reload
+    // Topic change → reset category + indicator selection (they're out of scope now)
     topicEl.addEventListener('change', function () {
         const url = new URL(window.location);
-        url.searchParams.set('topic', this.value);
+        if (this.value) { url.searchParams.set('topic', this.value); }
+        else { url.searchParams.delete('topic'); }
         url.searchParams.delete('category');
+        url.searchParams.delete('indicators');
+        url.searchParams.delete('page');
         window.location.href = url;
     });
 
-    // Category change → GET reload
+    // Category change → reset indicator selection
     categoryEl.addEventListener('change', function () {
         const url = new URL(window.location);
-        url.searchParams.set('category', this.value);
+        if (this.value) { url.searchParams.set('category', this.value); }
+        else { url.searchParams.delete('category'); }
+        url.searchParams.delete('indicators');
+        url.searchParams.delete('page');
         window.location.href = url;
     });
 

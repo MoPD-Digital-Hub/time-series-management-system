@@ -279,21 +279,16 @@ def data_entry(request):
     user = request.user
 
     # ----------------------------
-    # Topic & Category (GET)
+    # Filters — all state lives in the querystring so it survives paging,
+    # year navigation and re-filtering.
     # ----------------------------
-    topic_id = request.GET.get('topic')
-    category_id = request.GET.get('category')
+    def _param(name):
+        value = request.GET.get(name)
+        return value if value not in (None, '', 'None') else None
 
-    # ----------------------------
-    # Indicators (POST → SESSION)
-    # ----------------------------
-    indicator_ids = request.GET.getlist('indicators')
-    if not indicator_ids and request.method == 'POST':
-        indicator_ids = request.POST.getlist('indicators')
-    if indicator_ids:
-        request.session['selected_indicators'] = indicator_ids
-    else:
-        indicator_ids = request.session.get('selected_indicators', [])
+    topic_id = _param('topic')
+    category_id = _param('category')
+    indicator_ids = [i for i in request.GET.getlist('indicators') if i]
 
     # ----------------------------
     # STEP 1: User scope
@@ -313,17 +308,21 @@ def data_entry(request):
         base_categories = Category.objects.all()
 
     # ----------------------------
-    # STEP 2: Filter categories
+    # STEP 2: Categories for the dropdown (scoped by topic)
     # ----------------------------
     categories_qs = base_categories
     if topic_id:
         categories_qs = categories_qs.filter(topic_id=topic_id)
 
     # ----------------------------
-    # STEP 3: Indicators list (dropdown)
+    # STEP 3: Indicators list (dropdown) — narrowed by the chosen category too
     # ----------------------------
+    indicator_categories = categories_qs
+    if category_id:
+        indicator_categories = categories_qs.filter(id=category_id)
+
     base_indicator_qs = Indicator.objects.filter(
-        for_category__in=categories_qs,
+        for_category__in=indicator_categories,
         is_verified=True
     ).distinct()
 
@@ -376,6 +375,11 @@ def data_entry(request):
     nav['yend'] = year_end + STEP
     years_next_url = '?' + nav.urlencode()
 
+    # Query string (minus page) so pagination keeps the active filters.
+    keep = request.GET.copy()
+    keep.pop('page', None)
+    base_qs = keep.urlencode()
+
     quarters = Quarter.objects.all().order_by('number')
     months = Month.objects.all().order_by('number')
 
@@ -410,6 +414,7 @@ def data_entry(request):
         'year_end': year_end,
         'years_prev_url': years_prev_url,
         'years_next_url': years_next_url,
+        'base_qs': base_qs,
         'quarters': quarters,
         'months': months,
         'annual_map': annual_map,
