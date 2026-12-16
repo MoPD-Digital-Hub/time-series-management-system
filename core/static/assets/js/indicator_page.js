@@ -72,6 +72,8 @@
         while (points.length && points[points.length - 1].value === null) points.pop();
         var withTarget = points.some(function (p) { return p.target !== null; });
         legendTarget.hidden = !withTarget;
+        // An indicator with no targets shows no empty Target and Of target columns.
+        document.querySelector('.ind-table').classList.toggle('no-target', !withTarget);
 
         var W = Math.max(chartEl.clientWidth - 24, 280), H = W < 520 ? 220 : 280;
         var m = { l: 52, r: 14, t: 14, b: 30 };

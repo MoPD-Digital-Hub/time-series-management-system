@@ -1,4 +1,7 @@
 import json
+from django.http import HttpResponse
+from types import SimpleNamespace
+from django.db.models import Max
 from django.db import transaction
 from django.urls import reverse
 from django.core.exceptions import PermissionDenied
@@ -512,161 +515,476 @@ def indicator_view(request, indicator_id):
 
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
-@login_required
-def data_entry(request):
-    user = request.user
+ENTRY_FREQUENCIES = {
+    # key: (label, period type sent to the save API, the model, the Indicator.frequency it matches)
+    'annual': ('Yearly', 'annual', AnnualData, 'annual'),
+    'quarterly': ('Quarterly', 'quarter', QuarterData, 'quarter'),
+    'monthly': ('Monthly', 'month', MonthData, 'month'),
+}
+ENTRY_PAGE_SIZE = 100
+ENTRY_CONTEXT_PERIODS = 3      # earlier periods shown beside the one being entered
 
-    # ----------------------------
-    # Filters — all state lives in the querystring so it survives paging,
-    # year navigation and re-filtering.
-    # ----------------------------
+
+from .excel import period_columns
+
+
+def _entry_scope(request, **overrides):
+    """What a Data Entry address asks for: who is asking, which indicators (in which order), and which
+    frequency, year and period. Shared by the page and by its Excel download, so both show the same rows.
+    `overrides` replace parts of the address, for a download of another frequency than the one on screen."""
+    user = request.user
+    get = request.GET.copy()
+    for key, value in overrides.items():
+        get[key] = str(value)
+
     def _param(name):
-        value = request.GET.get(name)
+        value = get.get(name)
         return value if value not in (None, '', 'None') else None
 
-    topic_id = _param('topic')
-    category_id = _param('category')
-    indicator_ids = [i for i in request.GET.getlist('indicators') if i]
+    def _int(name):
+        value = _param(name)
+        return int(value) if value and value.lstrip('-').isdigit() else None
 
-    # ----------------------------
-    # STEP 1: User scope
-    # ----------------------------
+    view = 'all' if _param('view') == 'all' else 'period'
+    topic_id, category_id = _int('topic'), _int('category')
+    indicator_ids = [int(i) for i in get.getlist('indicators') if i.isdigit()]
+    query = (_param('q') or '').strip()
+    only_missing = _param('missing') == '1'
+    all_frequencies = _param('allfreq') == '1'
+    field = 'performance'      # the sheet enters results; targets are not collected here
+
+    # ---------------------------- who sees what
     # An administrator enters data for any indicator, whatever other roles the account has.
     if not user.is_superuser and (user.is_category_manager or user.is_importer):
-        user_category_ids = CategoryAssignment.objects.filter(
-            manager=user
-        ).values_list('category', flat=True)
-
-        topics_qs = Topic.objects.filter(
-            categories__id__in=user_category_ids
-        ).distinct()
-
-        base_categories = Category.objects.filter(id__in=user_category_ids)
+        assigned = CategoryAssignment.objects.filter(manager=user).values_list('category', flat=True)
+        topics_qs = Topic.objects.filter(categories__id__in=assigned).distinct()
+        base_categories = Category.objects.filter(id__in=assigned)
     else:
         topics_qs = Topic.objects.all()
         base_categories = Category.objects.all()
+    can_enter = bool(user.is_superuser or user.is_category_manager or user.is_importer)
 
-    # ----------------------------
-    # STEP 2: Categories for the dropdown (scoped by topic)
-    # ----------------------------
-    categories_qs = base_categories
+    categories_qs = base_categories.select_related('topic')
     if topic_id:
         categories_qs = categories_qs.filter(topic_id=topic_id)
+    scope_categories = categories_qs.filter(id=category_id) if category_id else categories_qs
 
-    # ----------------------------
-    # STEP 3: Indicators list (dropdown) — narrowed by the chosen category too
-    # ----------------------------
-    indicator_categories = categories_qs
-    if category_id:
-        indicator_categories = categories_qs.filter(id=category_id)
-
-    base_indicator_qs = Indicator.objects.filter(
-        for_category__in=indicator_categories,
-        is_verified=True
-    ).distinct()
-
-    # -------------------------------
-    # STEP 4: Table indicators (apply user selection)
-    # -------------------------------
+    scope = Indicator.objects.filter(for_category__in=scope_categories, is_verified=True)
     if indicator_ids:
-        indicators_qs = base_indicator_qs.filter(id__in=indicator_ids)
+        scope = scope.filter(id__in=indicator_ids)
+    if query:
+        scope = scope.filter(Q(title_ENG__icontains=query) | Q(title_AMH__icontains=query) | Q(code__icontains=query))
+
+    # ---------------------------- frequency, year and period
+    freq = _param('freq')
+    if freq not in ENTRY_FREQUENCIES:
+        # Open on the frequency most of these indicators report at.
+        counts = {}
+        for f in Indicator.objects.filter(id__in=scope.values('id')).values_list('frequency', flat=True):
+            counts[f] = counts.get(f, 0) + 1
+        by_key = {key: counts.get(spec[3], 0) for key, spec in ENTRY_FREQUENCIES.items()}
+        freq = max(by_key, key=by_key.get) if any(by_key.values()) else 'annual'
+    freq_label, period_type, model, indicator_frequency = ENTRY_FREQUENCIES[freq]
+
+    quarters = list(Quarter.objects.order_by('number'))
+    months = list(Month.objects.order_by('number'))
+    periods = {'annual': [], 'quarterly': quarters, 'monthly': months}[freq]
+    period_field = {'annual': None, 'quarterly': 'for_quarter', 'monthly': 'for_month'}[freq]
+
+    latest_year = DataPoint.objects.aggregate(mx=Max('year_EC'))['mx']
+    # Open on the latest year anything has been recorded for at this frequency, not on an empty year
+    # someone may have added ahead of time.
+    latest_with_data = model.objects.aggregate(mx=Max('for_datapoint__year_EC'))['mx']
+    year = _int('year') or latest_with_data or latest_year or 2017
+    year_choices = sorted(set(DataPoint.objects.values_list('year_EC', flat=True)) | {year, (latest_year or year) + 1}, reverse=True)
+
+    period = None
+    if periods:
+        number = _int('period')
+        period = next((p for p in periods if p.number == number), None)
+
+    def period_name(p):
+        if p is None:
+            return ''
+        return p.month_ENG if freq == 'monthly' else f'Q{p.number}'
+
+    # ---------------------------- which indicators, in which order
+    # Every indicator has a yearly figure. Quarterly and monthly sheets list the indicators that report at
+    # that frequency (or have values at it already), unless "All frequencies" is on.
+    if freq != 'annual' and not all_frequencies and not indicator_ids:
+        with_values = model.objects.filter(for_datapoint__year_EC=year).values('indicator_id')
+        scope = scope.filter(
+            Q(frequency=indicator_frequency) | Q(frequency__isnull=True) | Q(frequency='') | Q(id__in=with_values)
+        )
+
+    # Grouped under their category, categories in topic order, indicators in list order.
+    category_order = {
+        c.id: n for n, c in enumerate(scope_categories.order_by('topic__rank', 'topic__title_ENG', 'rank', 'name_ENG'))
+    }
+    first_category = {}
+    for ind_id, cat_id in scope.values_list('id', 'for_category__id').order_by('rank', 'id'):
+        if cat_id in category_order and (
+            ind_id not in first_category or category_order[cat_id] < category_order[first_category[ind_id]]
+        ):
+            first_category[ind_id] = cat_id
+    rank_of = {i: n for n, i in enumerate(scope.order_by('rank', 'id').values_list('id', flat=True).distinct())}
+    ordered_ids = sorted(first_category, key=lambda i: (category_order[first_category[i]], rank_of.get(i, 0)))
+
+    if periods and period is None:
+        # Open on the period being collected: the latest one anybody has started, or the one after it once
+        # every indicator here has a value for it.
+        started = {}
+        for number, ind_id in model.objects.filter(
+            indicator_id__in=ordered_ids, for_datapoint__year_EC=year, performance__isnull=False
+        ).values_list(f'{period_field}__number', 'indicator_id'):
+            started.setdefault(number, set()).add(ind_id)
+        latest_started = max(started) if started else None
+        if latest_started is None:
+            period = periods[0]
+        else:
+            at = next(i for i, p in enumerate(periods) if p.number == latest_started)
+            complete = len(started[latest_started]) >= len(ordered_ids)
+            period = periods[at + 1] if complete and at + 1 < len(periods) else periods[at]
+
+    return SimpleNamespace(**locals())
+
+
+@login_required
+def data_entry(request):
+    """Enter values. Two views of the same scope:
+
+    - "period" (the default): one period at a time, with the value to type and the periods before it
+      shown for comparison. Made for the routine of submitting this period's figures.
+    - "all": a grid of every period of a year (or five years, yearly), for filling in history.
+
+    Everything about the view lives in the address, so it survives reloads, paging and sharing.
+    """
+    e = _entry_scope(request)
+    user = e.user
+    get = e.get
+    view = e.view
+    topic_id = e.topic_id
+    category_id = e.category_id
+    indicator_ids = e.indicator_ids
+    query = e.query
+    only_missing = e.only_missing
+    all_frequencies = e.all_frequencies
+    field = e.field
+    topics_qs = e.topics_qs
+    categories_qs = e.categories_qs
+    scope_categories = e.scope_categories
+    can_enter = e.can_enter
+    freq = e.freq
+    freq_label = e.freq_label
+    period_type = e.period_type
+    model = e.model
+    periods = e.periods
+    period_field = e.period_field
+    year = e.year
+    year_choices = e.year_choices
+    period = e.period
+    period_name = e.period_name
+    ordered_ids = e.ordered_ids
+    first_category = e.first_category
+    quarters = e.quarters
+    months = e.months
+    latest_year = e.latest_year
+
+    # What is already entered for the chosen period, for the progress line and the "only missing" switch.
+    this_period = {'for_datapoint__year_EC': year}
+    if period_field:
+        this_period[period_field] = period
+    current = {}
+    for row in model.objects.filter(indicator_id__in=ordered_ids, **this_period).values(
+        'indicator_id', 'performance', 'target', 'is_verified'
+    ):
+        current[row['indicator_id']] = row
+    entered_ids = {i for i, row in current.items() if row['performance'] is not None}
+    total_in_scope = len(ordered_ids)
+    entered_count = len(entered_ids)
+    if view == 'period' and only_missing:
+        ordered_ids = [i for i in ordered_ids if i not in entered_ids]
+
+    paginator = Paginator(ordered_ids, ENTRY_PAGE_SIZE)
+    page_obj = paginator.get_page(get.get('page', 1))
+    page_ids = list(page_obj.object_list)
+    indicators_by_id = Indicator.objects.select_related('parent').in_bulk(page_ids)
+    category_by_id = {c.id: c for c in scope_categories}
+    unit_attr = {'annual': 'measurement_units', 'quarterly': 'measurement_units_quarter', 'monthly': 'measurement_units_month'}[freq]
+
+    def typed(value):
+        """A stored number as someone would type it: 8.83, not 8.8300."""
+        if value is None:
+            return ''
+        text = f'{value:.6f}'.rstrip('0').rstrip('.')
+        return text if text not in ('', '-0') else '0'
+
+    def unit_of(ind):
+        return getattr(ind, unit_attr) or ind.measurement_units or ''
+
+    def grouped(rows):
+        groups = []
+        for row in rows:
+            cat = category_by_id.get(first_category[row['indicator'].id])
+            if not groups or groups[-1]['category'] is not cat:
+                groups.append({'category': cat, 'rows': [], 'entered': 0})
+            groups[-1]['rows'].append(row)
+            if row.get('state') not in (None, 'missing'):
+                groups[-1]['entered'] += 1
+        return groups
+
+    context_columns, columns, groups = [], [], []
+    if view == 'period':
+        # The periods just before this one, oldest first, for comparison.
+        steps = []
+        y, n = year, period.number if period else None
+        for _ in range(ENTRY_CONTEXT_PERIODS):
+            if periods:
+                n -= 1
+                if n < periods[0].number:
+                    y, n = y - 1, periods[-1].number
+                steps.append((y, next(p for p in periods if p.number == n)))
+            else:
+                y -= 1
+                steps.append((y, None))
+        steps.reverse()
+        earlier = {}
+        if steps:
+            wanted = Q()
+            for y, p in steps:
+                wanted |= Q(for_datapoint__year_EC=y, **({period_field: p} if period_field else {}))
+            value_fields = ['indicator_id', 'for_datapoint__year_EC', 'performance'] + ([f'{period_field}__number'] if period_field else [])
+            for row in model.objects.filter(wanted, indicator_id__in=page_ids, is_verified=True).values(*value_fields):
+                key = (row['for_datapoint__year_EC'], row.get(f'{period_field}__number') if period_field else None)
+                earlier.setdefault(row['indicator_id'], {})[key] = row['performance']
+        context_columns = [
+            {'label': f'{period_name(p)} {y}'.strip() if p else str(y), 'key': (y, p.number if p else None)} for y, p in steps
+        ]
+        rows = []
+        for ind_id in page_ids:
+            ind = indicators_by_id[ind_id]
+            now = current.get(ind_id) or {}
+            before = [earlier.get(ind_id, {}).get(col['key']) for col in context_columns]
+            performance = now.get('performance')
+            rows.append({
+                'indicator': ind,
+                'unit': unit_of(ind),
+                'context': before,
+                'previous': next((v for v in reversed(before) if v is not None), None),
+                'performance': performance,
+                'performance_text': typed(performance),
+                'previous_text': typed(next((v for v in reversed(before) if v is not None), None)),
+                'state': 'missing' if performance is None else ('verified' if now.get('is_verified') else 'waiting'),
+            })
+        groups = grouped(rows)
     else:
-        indicators_qs = base_indicator_qs
+        # Every period of the year (five years, yearly).
+        if freq == 'annual':
+            columns = [{'label': str(y), 'sub': f'{y + 7}/{y + 8}', 'year': y, 'period': None} for y in range(year - 4, year + 1)]
+        else:
+            columns = [{'label': period_name(p), 'sub': '', 'year': year, 'period': p} for p in periods]
+        cells = {}
+        value_fields = ['indicator_id', 'for_datapoint__year_EC', field, 'is_verified'] + ([f'{period_field}__number'] if period_field else [])
+        years_shown = sorted({c['year'] for c in columns})
+        for row in model.objects.filter(indicator_id__in=page_ids, for_datapoint__year_EC__in=years_shown).values(*value_fields):
+            key = (row['for_datapoint__year_EC'], row.get(f'{period_field}__number') if period_field else None)
+            cells.setdefault(row['indicator_id'], {})[key] = row
+        rows = []
+        for ind_id in page_ids:
+            ind = indicators_by_id[ind_id]
+            line = []
+            for col in columns:
+                found = cells.get(ind_id, {}).get((col['year'], col['period'].number if col['period'] else None)) or {}
+                line.append({
+                    'column': col,
+                    'value_text': typed(found.get(field)),
+                    'waiting': found.get(field) is not None and found.get('is_verified') is False,
+                })
+            rows.append({'indicator': ind, 'unit': unit_of(ind), 'cells': line})
+        groups = grouped(rows)
 
-    # ----------------------------
-    # STEP 5: Pagination
-    # ----------------------------
-    page = request.GET.get('page', 1)
-    paginator = Paginator(indicators_qs, 100)  # 100 indicators per page
-    try:
-        indicators_page = paginator.page(page)
-    except PageNotAnInteger:
-        indicators_page = paginator.page(1)
-    except EmptyPage:
-        indicators_page = paginator.page(paginator.num_pages)
+    # ---------------------------- links that keep the rest of the view
+    def link(**changes):
+        params = get.copy()
+        params.pop('page', None)
+        for key, value in changes.items():
+            if value in (None, '', False):
+                params.pop(key, None)
+            else:
+                params[key] = str(value)
+        encoded = params.urlencode()
+        return '?' + encoded if encoded else '?'
 
-    # ----------------------------
-    # Time dimensions (dynamic, navigable window of years by Ethiopian year)
-    # ----------------------------
-    from django.db.models import Max
-    ANNUAL_WIN, QUARTER_WIN, MONTH_WIN, STEP = 5, 1, 1, 5
+    if view == 'all' and freq == 'annual':
+        earlier_link, later_link = link(year=year - 5), link(year=year + 5)
+        period_label = f'{year - 4} to {year} E.C.'
+    elif view == 'all' or not periods:
+        earlier_link, later_link = link(year=year - 1, period=None), link(year=year + 1, period=None)
+        period_label = f'{year} E.C.'
+    else:
+        index = periods.index(period)
+        before_p = (year, periods[index - 1]) if index else (year - 1, periods[-1])
+        after_p = (year, periods[index + 1]) if index < len(periods) - 1 else (year + 1, periods[0])
+        earlier_link = link(year=before_p[0], period=before_p[1].number)
+        later_link = link(year=after_p[0], period=after_p[1].number)
+        period_label = f'{period_name(period)} {year} E.C.'
 
-    latest = DataPoint.objects.aggregate(mx=Max('year_EC'))['mx']
-    default_end = latest or 2017
-    try:
-        year_end = int(request.GET.get('yend', default_end))
-    except (TypeError, ValueError):
-        year_end = default_end
-
-    def year_window(win):
-        # Ascending list ending at year_end; GC derived like DataPoint.save().
-        return [{'ec': y, 'gc': f'{y + 7}/{y + 8}'}
-                for y in range(year_end - win + 1, year_end + 1)]
-
-    years_annual = year_window(ANNUAL_WIN)
-    years_quarterly = year_window(QUARTER_WIN)
-    years_monthly = year_window(MONTH_WIN)
-
-    # Prev/Next links preserve the current filters (topic, category, ...).
-    nav = request.GET.copy()
-    nav['yend'] = year_end - STEP
-    years_prev_url = '?' + nav.urlencode()
-    nav['yend'] = year_end + STEP
-    years_next_url = '?' + nav.urlencode()
-
-    # Query string (minus page) so pagination keeps the active filters.
-    keep = request.GET.copy()
+    keep = get.copy()
     keep.pop('page', None)
-    base_qs = keep.urlencode()
-
-    quarters = Quarter.objects.all().order_by('number')
-    months = Month.objects.all().order_by('number')
-
-    # ----------------------------
-    # Data maps (keyed by year_EC so any year renders, even unsaved ones)
-    # ----------------------------
-    annual_map = {}
-    for row in AnnualData.objects.filter(indicator__in=indicators_page).select_related('for_datapoint'):
-        if row.for_datapoint:
-            annual_map.setdefault(row.indicator_id, {})[row.for_datapoint.year_EC] = row.performance
-
-    quarter_map = {}
-    for row in QuarterData.objects.filter(indicator__in=indicators_page).select_related('for_datapoint'):
-        if row.for_datapoint:
-            quarter_map.setdefault(row.indicator_id, {}) \
-                       .setdefault(row.for_datapoint.year_EC, {})[row.for_quarter_id] = row.performance
-
-    month_map = {}
-    for row in MonthData.objects.filter(indicator__in=indicators_page).select_related('for_datapoint'):
-        if row.for_datapoint:
-            month_map.setdefault(row.indicator_id, {}) \
-                     .setdefault(row.for_datapoint.year_EC, {})[row.for_month_id] = row.performance
 
     context = {
+        'view': view,
+        'can_enter': can_enter,
+        'freq': freq,
+        'freq_label': freq_label,
+        'period_type': period_type,
+        'frequency_links': [
+            {'key': key, 'label': spec[0], 'url': link(freq=key, period=None), 'current': key == freq}
+            for key, spec in ENTRY_FREQUENCIES.items()
+        ],
+        'view_links': [
+            {'label': 'This period', 'url': link(view=None), 'current': view == 'period'},
+            {'label': 'All periods', 'url': link(view='all'), 'current': view == 'all'},
+        ],
+        'year': year,
+        'year_choices': year_choices,
+        'period': period,
+        'periods': [{'number': p.number, 'label': period_name(p)} for p in periods],
+        'period_label': period_label,
+        'earlier_link': earlier_link,
+        'later_link': later_link,
         'topics': topics_qs,
         'categories': categories_qs,
-        'indicators_list': base_indicator_qs[:300],  # dropdown
-        'indicators': indicators_page,  # paginated indicators
-        'years_annual': years_annual,
-        'years_quarterly': years_quarterly,
-        'years_monthly': years_monthly,
-        'year_end': year_end,
-        'years_prev_url': years_prev_url,
-        'years_next_url': years_next_url,
-        'base_qs': base_qs,
-        'quarters': quarters,
-        'months': months,
-        'annual_map': annual_map,
-        'quarter_map': quarter_map,
-        'month_map': month_map,
-        'selected_topic': int(topic_id) if topic_id else None,
-        'selected_category': int(category_id) if category_id else None,
-        'selected_indicators': list(map(int, indicator_ids)),
+        'selected_topic': topic_id,
+        'selected_category': category_id,
+        'selected_indicators': indicator_ids,
+        'query': query,
+        'only_missing': only_missing,
+        'missing_link': link(missing=None if only_missing else 1),
+        'all_frequencies': all_frequencies,
+        'allfreq_link': link(allfreq=None if all_frequencies else 1),
+        'clear_link': link(topic=None, category=None, q=None, indicators=None, missing=None, allfreq=None),
+        'frequency_filter': freq != 'annual',
+        'filtered': bool(topic_id or category_id or query or indicator_ids or only_missing or all_frequencies),
+        'total_in_scope': total_in_scope,
+        'entered_count': entered_count,
+        'missing_count': total_in_scope - entered_count,
+        'entered_percent': round(entered_count * 100 / total_in_scope) if total_in_scope else 0,
+        'context_columns': context_columns,
+        'columns': columns,
+        'groups': groups,
         'paginator': paginator,
-        'page_obj': indicators_page,
+        'page_obj': page_obj,
+        'filters': keep.urlencode(),
+        # For the import dialog: what the template for this view is called and how its columns are headed.
+        'templates': [
+            {
+                'key': key,
+                'label': label,
+                'covers': f'{year - 4} to {year} E.C., one column a year' if key == 'annual'
+                else f'{year} E.C., {"four quarters" if key == "quarterly" else "twelve months"}' if key != 'all'
+                else f'Three sheets in one file, {year} E.C.',
+                'url': link(template=key, view=None, page=None, missing=None).replace('?', reverse('data_entry_export') + '?', 1),
+                'headings': [l for l, _, _ in period_columns(key, year, quarters, months)][:3] if key != 'all' else [],
+                'current': key == freq,
+            }
+            for key, label in (('annual', 'Yearly'), ('quarterly', 'Quarterly'), ('monthly', 'Monthly'), ('all', 'All three'))
+        ],
     }
-
     return render(request, 'data_management/data_entry.html', context)
+
+
+@login_required
+def data_entry_export(request):
+    """A Data Entry template in Excel, ready to fill in and import back: the indicators the address shows,
+    for one frequency (?template=annual, quarterly or monthly) or all three in one workbook (?template=all).
+    Left out, it is the frequency on screen."""
+    from .excel import build_workbook
+
+    wanted = request.GET.get('template')
+    names = {'annual': 'Yearly', 'quarterly': 'Quarterly', 'monthly': 'Monthly'}
+    keys = list(names) if wanted == 'all' else [wanted] if wanted in names else [None]
+    sheets, e = [], None
+    for key in keys:
+        e = _entry_scope(request, **({'freq': key} if key else {}))
+        ids = e.ordered_ids[:5000]
+        indicators = Indicator.objects.in_bulk(ids)
+        categories = {c.id: c for c in e.scope_categories}
+        unit_attr = {'annual': 'measurement_units', 'quarterly': 'measurement_units_quarter', 'monthly': 'measurement_units_month'}[e.freq]
+        columns = period_columns(e.freq, e.year, e.quarters, e.months)
+        values = {}
+        fields = ['indicator_id', 'for_datapoint__year_EC', 'performance'] + ([f'{e.period_field}__number'] if e.period_field else [])
+        for row in e.model.objects.filter(
+            indicator_id__in=ids, for_datapoint__year_EC__in={y for _, y, _ in columns}, performance__isnull=False
+        ).order_by('id').values(*fields):
+            values[(row['indicator_id'], row['for_datapoint__year_EC'], row.get(f'{e.period_field}__number') if e.period_field else None)] = row['performance']
+        sheets.append({
+            'name': names[e.freq],
+            'columns': columns,
+            'values': values,
+            'rows': [
+                {
+                    'indicator': indicators[i],
+                    'unit': getattr(indicators[i], unit_attr) or indicators[i].measurement_units or '',
+                    'category': getattr(categories.get(e.first_category[i]), 'name_ENG', ''),
+                }
+                for i in ids
+            ],
+        })
+    kind = 'all' if wanted == 'all' else e.freq
+    what = 'yearly, quarterly and monthly' if wanted == 'all' else names[e.freq].lower()
+    content = build_workbook(sheets, f'Data Entry template: {what}, {e.year} E.C.')
+    response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="data-entry-{kind}-{e.year}.xlsx"'
+    return response
+
+
+@login_required
+def data_entry_import(request):
+    """Read an uploaded Data Entry workbook. With action=check it only reports what would change; with
+    action=save it saves. The file is sent both times, so nothing is kept on the server in between."""
+    from .excel import apply_changes, read_workbook
+
+    user = request.user
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'message': 'Invalid method'}, status=405)
+    if not (user.is_superuser or user.is_category_manager or user.is_importer):
+        return JsonResponse({'ok': False, 'message': 'You do not have permission to enter data.'}, status=403)
+    upload = request.FILES.get('file')
+    if upload is None:
+        return JsonResponse({'ok': False, 'message': 'Choose a file first.'}, status=400)
+    if not upload.name.lower().endswith('.xlsx'):
+        return JsonResponse({'ok': False, 'message': 'Choose an Excel workbook (.xlsx).'}, status=400)
+
+    found = read_workbook(upload, user)
+    saved = 0
+    if request.POST.get('action') == 'save' and found['changes']:
+        with transaction.atomic():
+            saved = apply_changes(found['changes'], user)
+
+    def label(change):
+        period = change['period']
+        name = '' if period is None else (f'Q{period.number}' if change['kind'] == 'quarter' else period.month_ENG)
+        return f"{name} {change['year']}".strip()
+
+    return JsonResponse({
+        'ok': True,
+        'saved': saved,
+        'new': found['new'],
+        'changed': found['changed'],
+        'unchanged': found['unchanged'],
+        'indicators': found['indicators'],
+        'periods': found['periods'],
+        'errors': found['errors'][:50],
+        'error_count': len(found['errors']),
+        'notes': found['notes'][:10],
+        'verified': bool(user.is_category_manager or user.is_superuser),
+        'sheets': found['sheets'],
+        'sample': [
+            {'cell': c['cell'], 'indicator': c['indicator'].title_ENG, 'period': label(c), 'old': c['old'], 'value': c['value']}
+            for c in found['changes'][:12]
+        ],
+    })
 
 
 def can_add_indicator(user):

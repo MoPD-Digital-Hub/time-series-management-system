@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}">
     <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
     <script src="{% static 'assets/js/modal_form.js' %}" defer></script>
+    <script src="{% static 'assets/js/combo_select.js' %}" defer></script>
 </head>
 
 <body>
@@ -36,7 +37,7 @@
                         <input type="search" id="lp-q" name="q" value="{{ query }}" placeholder="Search by name or code" autocomplete="off">
                     </div>
                     <label class="visually-hidden" for="lp-topic">Topic</label>
-                    <select id="lp-topic" name="topic" class="lp-select" onchange="this.form.submit()">
+                    <select id="lp-topic" data-combo name="topic" class="lp-select" onchange="this.form.submit()">
                         <option value="">All topics</option>
                         {% for topic in topics %}
                         <option value="{{ topic.id }}" {% if selected_topic == topic.id %}selected{% endif %}>{{ topic.title_ENG }}</option>

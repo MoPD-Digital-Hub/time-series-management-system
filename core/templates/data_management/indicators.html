@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
     <script src="{% static 'assets/js/modal_form.js' %}" defer></script>
     <script src="{% static 'assets/js/list_reorder.js' %}" defer></script>
+    <script src="{% static 'assets/js/combo_select.js' %}" defer></script>
 </head>
 
 <body>
@@ -38,14 +39,14 @@
                     </div>
                     <label class="visually-hidden" for="lp-topic">Topic</label>
                     {# Changing the topic resets the category, which belongs to the old topic. #}
-                    <select id="lp-topic" name="topic" class="lp-select" onchange="this.form.category.value=''; this.form.submit()">
+                    <select id="lp-topic" data-combo name="topic" class="lp-select" onchange="this.form.category.value=''; this.form.submit()">
                         <option value="">All topics</option>
                         {% for t in topics %}
                         <option value="{{ t.id }}" {% if selected_topic == t.id %}selected{% endif %}>{{ t.title_ENG }}</option>
                         {% endfor %}
                     </select>
                     <label class="visually-hidden" for="lp-category">Category</label>
-                    <select id="lp-category" name="category" class="lp-select" onchange="this.form.submit()">
+                    <select id="lp-category" data-combo name="category" class="lp-select" onchange="this.form.submit()">
                         <option value="">All categories</option>
                         {% for c in categories %}
                         <option value="{{ c.id }}" {% if selected_category == c.id %}selected{% endif %}>{{ c.name_ENG }}</option>

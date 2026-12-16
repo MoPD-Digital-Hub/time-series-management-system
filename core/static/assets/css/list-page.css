@@ -39,7 +39,7 @@
 .lp-count { margin-left: auto; font-size: 0.8125rem; color: var(--ts-muted); }
 
 /* ---- Table ---- */
-.lp-table-wrap { overflow-x: auto; }
+.lp-table-wrap { position: relative; overflow-x: auto; }   /* relative, so a visually hidden label inside cannot widen the page */
 .lp-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .lp-table th, .lp-table td { padding: 12px 16px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--ts-line); }
 .lp-table thead th { padding-top: 10px; padding-bottom: 10px; font-size: 0.75rem; font-weight: 600; color: var(--ts-muted); background: var(--ts-ground); white-space: nowrap; }
@@ -115,3 +115,35 @@
 .lp-table tbody tr.is-dragging td > * { opacity: 0.35; }
 .lp-table.is-saving .lp-grip { cursor: progress; }
 @media (max-width: 720px) { .lp-table .lp-grip-cell { padding-left: 4px; } }
+
+/* ---- Searchable dropdown (combo_select.js), used for the topic and category filters ---- */
+.cb { position: relative; flex: 0 1 220px; min-width: 170px; }
+.cb-native { display: none !important; }
+.cb-input {
+    width: 100%; height: 38px; padding: 0 56px 0 12px;
+    border: 1px solid var(--ts-line); border-radius: 8px; background: var(--ts-ground);
+    font-size: 0.875rem; color: var(--ts-ink); caret-color: var(--ts-accent); text-overflow: ellipsis;
+}
+.cb-input::placeholder { color: var(--ts-text); opacity: 1; }
+.cb.has-value .cb-input { border-color: var(--ts-accent); background: var(--ts-surface); font-weight: 600; }
+.cb-input:focus { outline: 2px solid var(--ts-accent); outline-offset: 1px; background: var(--ts-surface); }
+.cb-input:focus::placeholder { color: var(--ts-muted); }
+.cb-chev { position: absolute; right: 10px; top: 11px; width: 16px; height: 16px; fill: none; stroke: var(--ts-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; transition: transform 0.15s ease-out; }
+.cb.is-open .cb-chev { transform: rotate(180deg); }
+.cb-clear { position: absolute; right: 30px; top: 8px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ts-muted); cursor: pointer; }
+.cb-clear:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.cb-clear svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; }
+.cb-list {
+    position: absolute; left: 0; top: calc(100% + 4px); z-index: 30;
+    min-width: 100%; width: max-content; max-width: min(420px, 86vw); max-height: 296px; overflow-y: auto;
+    margin: 0; padding: 4px; list-style: none;
+    border: 1px solid var(--ts-line); border-radius: 10px; background: var(--ts-surface);
+    box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.25), 0 2px 6px -2px rgba(15, 23, 42, 0.1);
+    scrollbar-width: thin; scrollbar-color: #9aa6b6 transparent;
+}
+.cb-list li { padding: 8px 10px; border-radius: 6px; font-size: 0.875rem; line-height: 1.35; color: var(--ts-text); cursor: pointer; }
+.cb-list li.is-active { background: var(--ts-hover); color: var(--ts-ink); }
+.cb-list li[aria-selected="true"] { font-weight: 600; color: var(--ts-accent); }
+.cb-list mark { padding: 0; background: none; font-weight: 700; color: var(--ts-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--ts-accent); }
+.cb-list .cb-none { color: var(--ts-muted); cursor: default; }
+@media (max-width: 720px) { .cb { flex: 1 1 100%; } }

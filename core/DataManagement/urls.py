@@ -15,6 +15,8 @@ urlpatterns = [
     path('indicators/', indicators, name='data_indicators'),
     path('indicators/<int:indicator_id>/', indicator_view, name='data_indicator_view'),
     path('data_entry/', data_entry, name='data_entry'),
+    path('data_entry/export/', data_entry_export, name='data_entry_export'),
+    path('data_entry/import/', data_entry_import, name='data_entry_import'),
 
 
     path('indicators/reorder/', reorder_indicators, name='reorder_indicators'),
