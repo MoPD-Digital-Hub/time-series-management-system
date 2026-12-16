@@ -210,7 +210,9 @@ def topics(request):
     total_count = base_query.count()
     if query:
         base_query = base_query.filter(Q(title_ENG__icontains=query) | Q(title_AMH__icontains=query))
-    topics_list = list(base_query.prefetch_related(Prefetch('categories', queryset=cats, to_attr='shown_categories')))
+    # Regular topics first, initiatives after them (as in the Data Explorer); by rank, then by name.
+    base_query = base_query.order_by('is_initiative', F('rank').asc(nulls_last=True), 'title_ENG')
+    topics_list = list(base_query.prefetch_related(Prefetch('categories', queryset=cats.order_by('name_ENG'), to_attr='shown_categories')))
 
     # How much of each topic has been reported for the current year
     current_year = DataPoint.objects.order_by('-year_EC').first()
@@ -224,6 +226,7 @@ def topics(request):
     context = {
         'topics': topics_list,
         'topic_count': len(topics_list),
+        'has_both_kinds': len({t.is_initiative for t in topics_list}) > 1,
         'total_count': total_count,
         'query': query,
         'current_year': current_year,

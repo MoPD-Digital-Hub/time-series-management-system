@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
     {% include 'base/common/head.html' %}
-    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=5">
     <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
     <script src="{% static 'assets/js/modal_form.js' %}?v=3" defer></script>
 </head>
@@ -42,7 +42,7 @@
 
                 {% if topics %}
                 <div class="lp-table-wrap">
-                    <table class="lp-table">
+                    <table class="lp-table tp-table">
                         <thead>
                             <tr>
                                 <th scope="col">Topic</th>
@@ -54,17 +54,24 @@
                         </thead>
                         <tbody>
                             {% for topic in topics %}
+                            {% if has_both_kinds %}{% ifchanged topic.is_initiative %}
+                            <tr class="lp-group"><th colspan="5" scope="colgroup">{% if topic.is_initiative %}Initiatives{% else %}Sector topics{% endif %}</th></tr>
+                            {% endifchanged %}{% endif %}
                             <tr>
-                                <td class="lp-main">
-                                    <a href="{% url 'data_categories' %}?topic={{ topic.id }}">{{ topic.title_ENG }}</a>{% if topic.is_initiative %}<span class="lp-tag">Initiative</span>{% endif %}
+                                <td class="lp-main tp-topic">
+                                    <a href="{% url 'data_categories' %}?topic={{ topic.id }}">{{ topic.title_ENG }}</a>{% if topic.is_initiative and not has_both_kinds %}<span class="lp-tag">Initiative</span>{% endif %}
                                     {% if topic.title_AMH and topic.title_AMH != topic.title_ENG %}<span class="lp-sub" lang="am">{{ topic.title_AMH }}</span>{% endif %}
-                                    {% if topic.description %}<span class="lp-desc">{{ topic.description|truncatechars:140 }}</span>{% endif %}
+                                    {% if topic.description %}<span class="tp-desc" title="{{ topic.description }}">{{ topic.description }}</span>{% endif %}
                                 </td>
-                                <td class="hide-narrow">
+                                <td class="hide-narrow tp-cats-cell">
                                     {% if topic.shown_categories %}
-                                    <div class="lp-links">
-                                        {% for cat in topic.shown_categories %}<a href="{% url 'data_indicators' %}?category={{ cat.id }}">{{ cat.name_ENG }}</a>{% endfor %}
-                                    </div>
+                                    {# One line by default; the full list opens in place, so a topic with many categories does not make its row tall. #}
+                                    <details class="tp-cats">
+                                        <summary>{{ topic.shown_categories|length }} categor{{ topic.shown_categories|length|pluralize:"y,ies" }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                                        <ul>
+                                            {% for cat in topic.shown_categories %}<li><a href="{% url 'data_indicators' %}?category={{ cat.id }}">{{ cat.name_ENG }}</a></li>{% endfor %}
+                                        </ul>
+                                    </details>
                                     {% else %}<span class="lp-sub">No categories yet</span>{% endif %}
                                 </td>
                                 <td class="num">{{ topic.indicator_total }}</td>
