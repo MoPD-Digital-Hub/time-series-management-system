@@ -4,6 +4,9 @@
 <head>
     {% include 'base/common/head.html' %}
     <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
+    <script src="{% static 'assets/js/modal_form.js' %}" defer></script>
+    <script src="{% static 'assets/js/list_reorder.js' %}" defer></script>
 </head>
 
 <body>
@@ -16,12 +19,14 @@
             <div class="lp-head">
                 <div>
                     <h1>Indicators</h1>
-                    <p>{{ total_count }} verified indicator{{ total_count|pluralize }}{% if request.user.is_category_manager or request.user.is_importer %} in the categories assigned to you{% endif %}.</p>
+                    <p>{{ total_count }} verified indicator{{ total_count|pluralize }}{% if not request.user.is_superuser and request.user.is_category_manager or not request.user.is_superuser and request.user.is_importer %} in the categories assigned to you{% endif %}.</p>
                 </div>
-                <a href="{% url 'add_indicator_page' %}" class="lp-btn is-primary">
+                {% if can_add %}
+                <a href="{% url 'add_indicator_page' %}{% if selected_category %}?category={{ selected_category }}{% endif %}" class="lp-btn is-primary" data-modal-form>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                     Add indicator
                 </a>
+                {% endif %}
             </div>
 
             <div class="lp-panel">
@@ -50,12 +55,14 @@
                     {% if selected_topic or selected_category or query %}<a href="{% url 'data_indicators' %}" class="lp-clear">Clear filters</a>{% endif %}
                     <span class="lp-count">{% if selected_topic or selected_category or query %}{{ indicator_count }} of {{ total_count }} shown{% endif %}</span>
                 </form>
+                <p class="lp-live visually-hidden" id="lp-live" role="status" aria-live="polite"></p>
 
                 {% if page_obj %}
                 <div class="lp-table-wrap">
-                    <table class="lp-table">
+                    <table class="lp-table"{% if can_reorder %} data-reorder-url="{% url 'reorder_indicators' %}"{% endif %}>
                         <thead>
                             <tr>
+                                {% if can_reorder %}<th scope="col" class="lp-grip-cell"><span class="visually-hidden">Order</span></th>{% endif %}
                                 <th scope="col">Code</th>
                                 <th scope="col">Indicator</th>
                                 <th scope="col" class="hide-narrow">Unit</th>
@@ -67,14 +74,21 @@
                         </thead>
                         <tbody>
                             {% for ind in page_obj %}
-                            <tr>
+                            <tr data-id="{{ ind.id }}">
+                                {% if can_reorder %}
+                                <td class="lp-grip-cell">
+                                    <button type="button" class="lp-grip" title="Drag to change the order, or use the arrow keys" aria-label="Move {{ ind.title_ENG }}. Drag, or press the up and down arrow keys.">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.500"/><circle cx="15" cy="6" r="1.500"/><circle cx="9" cy="12" r="1.500"/><circle cx="15" cy="12" r="1.500"/><circle cx="9" cy="18" r="1.500"/><circle cx="15" cy="18" r="1.500"/></svg>
+                                    </button>
+                                </td>
+                                {% endif %}
                                 <td><span class="lp-code">{{ ind.code|default:"–" }}</span></td>
                                 <td class="lp-main">
                                     <a href="{% url 'data_indicator_view' ind.id %}">{{ ind.title_ENG }}</a>
                                     {% if ind.parent %}<span class="lp-sub">Under {{ ind.parent.title_ENG }}</span>{% endif %}
                                 </td>
                                 <td class="hide-narrow">{{ ind.measurement_units|default:"Not set" }}</td>
-                                <td class="hide-narrow">{{ ind.get_frequency_display|capfirst|default:"Not set" }}</td>
+                                <td class="hide-narrow">{{ ind.get_frequency_display|default:"Not set"|capfirst }}</td>
                                 <td class="hide-narrow">{% for c in ind.for_category.all %}{{ c.name_ENG }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
                                 <td class="hide-narrow">{% if ind.is_reported %}<span class="lp-state ok">Reported</span>{% else %}<span class="lp-state wait">Not yet</span>{% endif %}</td>
                                 <td class="num">
@@ -83,7 +97,7 @@
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.750"/></svg>
                                         </a>
                                         {% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %}
-                                        <a href="{% url 'edit_indicator_page' ind.id %}" title="Edit" aria-label="Edit {{ ind.title_ENG }}">
+                                        <a href="{% url 'edit_indicator_page' ind.id %}" data-edit-indicator title="Edit" aria-label="Edit {{ ind.title_ENG }}">
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg>
                                         </a>
                                         <a href="{% url 'data_entry' %}?indicators={{ ind.id }}" title="Enter data" aria-label="Enter data for {{ ind.title_ENG }}">

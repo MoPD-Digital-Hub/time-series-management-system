@@ -4,6 +4,8 @@
 <head>
     {% include 'base/common/head.html' %}
     <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
+    <script src="{% static 'assets/js/modal_form.js' %}" defer></script>
 </head>
 
 <body>
@@ -16,8 +18,14 @@
             <div class="lp-head">
                 <div>
                     <h1>Topics</h1>
-                    <p>{{ total_count }} topic{{ total_count|pluralize }}{% if request.user.is_category_manager or request.user.is_importer %} with categories assigned to you{% endif %}. A topic groups the categories of one area of the national plan.</p>
+                    <p>{{ total_count }} topic{{ total_count|pluralize }}{% if not request.user.is_superuser and request.user.is_category_manager or not request.user.is_superuser and request.user.is_importer %} with categories assigned to you{% endif %}. A topic groups the categories of one area of the national plan.</p>
                 </div>
+                {% if request.user.is_superuser %}
+                <a href="{% url 'add_topic' %}" class="lp-btn is-primary" data-modal-form>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    New topic
+                </a>
+                {% endif %}
             </div>
 
             <div class="lp-panel">
@@ -69,6 +77,9 @@
                                     {% else %}<span class="lp-sub">No indicators yet</span>{% endif %}
                                 </td>
                                 <td class="num">
+                                    {% if request.user.is_superuser %}
+                                    <span class="lp-actions"><a href="{% url 'edit_topic' topic.id %}" data-modal-form title="Edit topic" aria-label="Edit {{ topic.title_ENG }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg></a></span>
+                                    {% endif %}
                                     <a href="{% url 'data_categories' %}?topic={{ topic.id }}" class="lp-row-link" aria-label="View the categories in {{ topic.title_ENG }}">View categories <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                                 </td>
                             </tr>
@@ -82,12 +93,12 @@
                     <strong>No topic matches that search</strong>
                     <span>Try a different name.</span>
                     <a href="{% url 'data_topics' %}" class="lp-btn">Clear search</a>
-                    {% elif request.user.is_category_manager or request.user.is_importer %}
+                    {% elif not request.user.is_superuser and request.user.is_category_manager or not request.user.is_superuser and request.user.is_importer %}
                     <strong>No topics are assigned to you yet</strong>
                     <span>You see a topic once one of its categories is assigned to you under User Management.</span>
                     {% else %}
                     <strong>No topics yet</strong>
-                    <span>Topics are created by an administrator.</span>
+                    <span>{% if request.user.is_superuser %}Create the first one with "New topic".{% else %}Topics are created by an administrator.{% endif %}</span>
                     {% endif %}
                 </div>
                 {% endif %}

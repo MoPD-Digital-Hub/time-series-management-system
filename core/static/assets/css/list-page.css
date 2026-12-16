@@ -101,3 +101,17 @@
 .lp-actions a { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--ts-muted); transition: background-color 0.12s ease-out, color 0.12s ease-out; }
 .lp-actions a:hover { background: var(--ts-hover); color: var(--ts-ink); }
 .lp-actions svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* A row's edit icon sits before its text link. */
+.lp-table td.num .lp-actions { margin-right: 6px; vertical-align: middle; }
+
+/* ---- Drag-and-drop ordering (list_reorder.js) ---- */
+.lp-table .lp-grip-cell { width: 34px; padding-left: 8px; padding-right: 0; }
+.lp-grip { display: grid; place-items: center; width: 26px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ts-muted); cursor: grab; touch-action: none; opacity: 0.55; transition: opacity 0.12s ease-out, background-color 0.12s ease-out; }
+.lp-table tbody tr:hover .lp-grip, .lp-grip:focus-visible { opacity: 1; }
+.lp-grip:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.lp-grip:active { cursor: grabbing; }
+.lp-grip svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.lp-table tbody tr.is-dragging td { background: var(--ts-accent-ground); }
+.lp-table tbody tr.is-dragging td > * { opacity: 0.35; }
+.lp-table.is-saving .lp-grip { cursor: progress; }
+@media (max-width: 720px) { .lp-table .lp-grip-cell { padding-left: 4px; } }

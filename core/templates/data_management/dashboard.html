@@ -24,7 +24,7 @@
             </div>
             <div class="ov-actions">
                 <a href="{% url 'data_indicators' %}" class="ov-btn">Indicators</a>
-                {% if request.user.is_category_manager or request.user.is_importer %}
+                {% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %}
                 <a href="{% url 'data_entry' %}" class="ov-btn is-primary">Enter data <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                 {% endif %}
             </div>
@@ -167,7 +167,7 @@
                 </tbody>
             </table>
             {% else %}
-            <p class="ov-empty">No indicators yet. <a href="{% url 'add_indicator_page' %}">Add the first one</a>.</p>
+            <p class="ov-empty">No indicators yet.{% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %} <a href="{% url 'add_indicator_page' %}">Add the first one</a>.{% endif %}</p>
             {% endif %}
         </section>
 

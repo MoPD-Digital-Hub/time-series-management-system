@@ -1,3 +1,7 @@
+import json
+from django.db import transaction
+from django.urls import reverse
+from django.core.exceptions import PermissionDenied
 from Base.indicator_series import indicator_series
 from django.shortcuts import get_object_or_404, render , redirect
 from Base.models import *
@@ -19,6 +23,19 @@ from .serializers import *
 
 
 from django.http import JsonResponse
+
+
+def can_edit_indicator(user, indicator):
+    """Who may change an indicator: administrators, and category managers and importers for indicators in
+    a category assigned to them. Hiding the Edit button is not enough; the edit addresses check this too."""
+    if not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    if not (user.is_category_manager or user.is_importer):
+        return False
+    assigned = CategoryAssignment.objects.filter(manager=user).values_list('category_id', flat=True)
+    return indicator.for_category.filter(id__in=assigned).exists()
 
 
 def reported_indicator_ids(year):
@@ -176,7 +193,8 @@ def topics(request):
     cats = Category.objects.filter(is_deleted=False).prefetch_related('indicators')
     base_query = Topic.objects.all()
 
-    if user.is_category_manager or user.is_importer:
+    # An administrator sees everything, whatever other roles the account has.
+    if not user.is_superuser and (user.is_category_manager or user.is_importer):
         assigned_categories = CategoryAssignment.objects.filter(manager=user).values_list('category', flat=True)
         cats = cats.filter(id__in=assigned_categories)
         base_query = base_query.filter(categories__in=assigned_categories).distinct()
@@ -204,6 +222,68 @@ def topics(request):
     }
     return render(request, 'data_management/topics.html', context)
 
+def _modal_form(request, form, *, heading, subheading, submit_label, list_url):
+    """Create or edit one record through a form that opens in a modal (static/assets/js/modal_form.js).
+    Asked for by the modal it answers with the form alone and, on save, with JSON; asked for as a page of
+    its own it shows the same form on a plain page."""
+    in_modal = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    if request.method == 'POST' and form.is_valid():
+        saved = form.save()
+        if in_modal:
+            return JsonResponse({'ok': True, 'title': str(saved)})
+        messages.success(request, f'Saved: {saved}')
+        return redirect(list_url)
+    context = {
+        'form': form,
+        'heading': heading,
+        'subheading': subheading,
+        'submit_label': submit_label,
+        'action': request.path,
+        'list_url': reverse(list_url),
+    }
+    if in_modal:
+        # 422 tells the modal the form came back with errors to show.
+        return render(request, 'data_management/_modal_form.html', context, status=422 if form.is_bound else 200)
+    return render(request, 'data_management/form_page.html', context)
+
+
+def _administrators_only(user):
+    """Topics and categories shape the whole register, so only administrators create or change them."""
+    if not user.is_superuser:
+        raise PermissionDenied("Only administrators can add or change topics and categories.")
+
+
+@login_required
+def topic_form(request, pk=None):
+    _administrators_only(request.user)
+    topic = get_object_or_404(Topic, id=pk) if pk else None
+    form = TopicForm(request.POST or None, request.FILES or None, instance=topic)
+    return _modal_form(
+        request, form,
+        heading='Edit topic' if topic else 'New topic',
+        subheading=topic.title_ENG if topic else 'A topic groups the categories of one area of the national plan.',
+        submit_label='Save changes' if topic else 'Create topic',
+        list_url='data_topics',
+    )
+
+
+@login_required
+def category_form(request, pk=None):
+    _administrators_only(request.user)
+    category = get_object_or_404(Category, id=pk) if pk else None
+    initial = {}
+    if not category and request.GET.get('topic', '').isdigit():
+        initial['topic'] = int(request.GET['topic'])     # opened from a topic's row, or with a topic filter on
+    form = CategoryForm(request.POST or None, instance=category, initial=initial)
+    return _modal_form(
+        request, form,
+        heading='Edit category' if category else 'New category',
+        subheading=category.name_ENG if category else 'A category groups the indicators of one sector under a topic.',
+        submit_label='Save changes' if category else 'Create category',
+        list_url='data_categories',
+    )
+
+
 @login_required
 def categories(request):
     user = request.user
@@ -215,7 +295,8 @@ def categories(request):
     base_topics_qs = Topic.objects.prefetch_related('categories')
     categories_qs = Category.objects.filter(is_deleted=False).select_related('topic')
 
-    if user.is_category_manager or user.is_importer:
+    # An administrator sees everything, whatever other roles the account has.
+    if not user.is_superuser and (user.is_category_manager or user.is_importer):
         assigned_category_ids = CategoryAssignment.objects.filter(
             manager=user
         ).values_list('category_id', flat=True)
@@ -284,7 +365,8 @@ def indicators(request):
     # --------------------------------------------------
     # STEP 1: Categories user is allowed to see
     # --------------------------------------------------
-    if user.is_category_manager or user.is_importer:
+    # An administrator sees everything, whatever other roles the account has.
+    if not user.is_superuser and (user.is_category_manager or user.is_importer):
         assigned_category_ids = CategoryAssignment.objects.filter(
             manager=user
         ).values_list('category', flat=True)
@@ -324,7 +406,8 @@ def indicators(request):
         indicators_qs = indicators_qs.filter(
             Q(title_ENG__icontains=query) | Q(title_AMH__icontains=query) | Q(code__icontains=query)
         )
-    indicators_qs = indicators_qs.select_related('parent').prefetch_related('for_category')
+    # In the order set by dragging rows in this list (see reorder_indicators).
+    indicators_qs = indicators_qs.order_by('rank', 'id').select_related('parent').prefetch_related('for_category')
 
     # --------------------------------------------------
     # STEP 5: Pagination
@@ -355,6 +438,8 @@ def indicators(request):
         'selected_topic': int(topic_id) if topic_id and topic_id.isdigit() else None,
         'selected_category': int(category_id) if category_id and category_id.isdigit() else None,
 
+        'can_add': can_add_indicator(user),
+        'can_reorder': can_add_indicator(user),
         'indicator_count': paginator.count,
         'total_count': total_count,
         'query': query,
@@ -363,6 +448,41 @@ def indicators(request):
     }
 
     return render(request, 'data_management/indicators.html', context)
+
+
+@login_required
+def reorder_indicators(request):
+    """Move one indicator to just before or just after another, as dragged in the indicator list.
+
+    The list may be filtered or on one page of many, so the move is made in the order of the whole
+    register: the indicator is taken out and put back beside its new neighbour, and every indicator is then
+    numbered 1, 2, 3… in that order. Indicators the person cannot see keep their places relative to each other.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'message': 'Invalid method'}, status=405)
+    if not can_add_indicator(request.user):
+        raise PermissionDenied("You do not have permission to change the order of indicators.")
+    try:
+        payload = json.loads(request.body or '{}')
+        moved = int(payload['moved'])
+        before = payload.get('before')
+        after = payload.get('after')
+        neighbour = int(before if before is not None else after)
+    except (KeyError, TypeError, ValueError):
+        return JsonResponse({'ok': False, 'message': 'Say which indicator moved and where to.'}, status=400)
+
+    with transaction.atomic():
+        order = list(Indicator.objects.select_for_update().order_by('rank', 'id').values_list('id', 'rank'))
+        ids = [i for i, _ in order]
+        if moved not in ids or neighbour not in ids or moved == neighbour:
+            return JsonResponse({'ok': False, 'message': 'That indicator is no longer in the list.'}, status=400)
+        ids.remove(moved)
+        at = ids.index(neighbour)
+        ids.insert(at if before is not None else at + 1, moved)
+        old = dict(order)
+        changed = [Indicator(id=i, rank=n) for n, i in enumerate(ids, start=1) if old[i] != n]
+        Indicator.objects.bulk_update(changed, ['rank'], batch_size=500)
+    return JsonResponse({'ok': True, 'changed': len(changed)})
 
 
 @login_required
@@ -386,6 +506,7 @@ def indicator_view(request, indicator_id):
         'indicator': indicator,
         'topics': topics,
         'series': indicator_series(indicator),
+        'can_edit': can_edit_indicator(request.user, indicator),
     }
     return render(request, 'data_management/indicator_view.html', context)
 
@@ -410,7 +531,8 @@ def data_entry(request):
     # ----------------------------
     # STEP 1: User scope
     # ----------------------------
-    if user.is_category_manager or user.is_importer:
+    # An administrator enters data for any indicator, whatever other roles the account has.
+    if not user.is_superuser and (user.is_category_manager or user.is_importer):
         user_category_ids = CategoryAssignment.objects.filter(
             manager=user
         ).values_list('category', flat=True)
@@ -547,35 +669,78 @@ def data_entry(request):
     return render(request, 'data_management/data_entry.html', context)
 
 
+def can_add_indicator(user):
+    """Who may create an indicator: administrators, category managers and importers."""
+    return user.is_authenticated and (user.is_superuser or user.is_category_manager or user.is_importer)
+
+
 @login_required
 def add_indicator_page(request):
+    """Add an indicator. Opened in a modal (an XMLHttpRequest) it answers with the form alone and, on
+    save, with JSON; opened as a page of its own it behaves as before."""
+    user = request.user
+    if not can_add_indicator(user):
+        raise PermissionDenied("You do not have permission to add indicators.")
+    in_modal = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    initial = {}
+    if request.GET.get('category', '').isdigit():
+        initial['for_category'] = [int(request.GET['category'])]     # opened with a category filter on
+    form = IndicatorForm(request.POST or None, request.FILES or None, initial=initial)
+    if not user.is_superuser:
+        # Managers and importers file new indicators under the categories assigned to them.
+        assigned = CategoryAssignment.objects.filter(manager=user).values_list('category_id', flat=True)
+        form.fields['for_category'].queryset = (
+            Category.objects.filter(id__in=assigned, is_deleted=False)
+            .select_related('topic').order_by('topic__rank', 'topic__title_ENG', 'rank', 'name_ENG')
+        )
+
     if request.method == 'POST':
-        form = IndicatorForm(request.POST, request.FILES)
         if form.is_valid():
-            form.save()
+            indicator = form.save()
+            if in_modal:
+                return JsonResponse({'ok': True, 'title': indicator.title_ENG})
             messages.success(request, 'Indicator added successfully.')
             return redirect('data_indicators')
-        else:
+        elif not in_modal:
             # 🔥 SHOW EXACT ERRORS
             for field, errors in form.errors.items():
                 for error in errors:
                     messages.error(request, f"{field}: {error}")
-    else:
-        form = IndicatorForm()
 
+    if in_modal:
+        return render(
+            request,
+            'data_management/_indicator_modal_form.html',
+            {
+                'form': form,
+                'heading': 'New indicator',
+                'subheading': 'It joins the register under the categories you tick.',
+                'submit_label': 'Create indicator',
+                'action': request.path,
+            },
+            status=422 if form.is_bound else 200,
+        )
     return render(request, 'data_management/add_indicator.html', {'form': form})
 
 @login_required
 def edit_indicator_page(request, pk):
+    """Edit an indicator. Opened in a modal (an XMLHttpRequest) it answers with the form alone and, on
+    save, with JSON; opened as a page of its own it behaves as before."""
     indicator = get_object_or_404(Indicator, id=pk)
+    if not can_edit_indicator(request.user, indicator):
+        raise PermissionDenied("You do not have permission to edit this indicator.")
+    in_modal = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
     if request.method == 'POST':
         form = IndicatorForm(request.POST, request.FILES, instance=indicator)
         if form.is_valid():
             form.save()
+            if in_modal:
+                return JsonResponse({'ok': True, 'title': indicator.title_ENG})
             messages.success(request, 'Indicator updated successfully.')
             return redirect('data_indicators')
-        else:
+        elif not in_modal:
             # 🔥 SHOW EXACT ERRORS
             for field, errors in form.errors.items():
                 for error in errors:
@@ -583,6 +748,14 @@ def edit_indicator_page(request, pk):
     else:
         form = IndicatorForm(instance=indicator)
 
+    if in_modal:
+        # 422 tells the modal the form came back with errors to show.
+        return render(
+            request,
+            'data_management/_indicator_modal_form.html',
+            {'form': form, 'indicator': indicator},
+            status=422 if form.is_bound else 200,
+        )
     return render(
         request,
         'data_management/edit_indicator.html',
@@ -622,6 +795,8 @@ def add_indicator(request):
 @login_required
 def edit_indicator(request, pk):
     indicator = get_object_or_404(Indicator, id=pk)
+    if not can_edit_indicator(request.user, indicator):
+        raise PermissionDenied("You do not have permission to edit this indicator.")
     if request.method == 'POST':
         indicator.title_ENG = request.POST.get('title')
         indicator.code = request.POST.get('code')

@@ -1,0 +1,57 @@
+{% comment %}
+A plain create or edit form for the modal (static/assets/js/modal_form.js), laid out from the form itself:
+text fields in two columns, long text and files full width, yes/no fields as a group at the end.
+Needs `form`, `heading`, `subheading`, `submit_label`, `action` and `list_url`.
+Styles: static/assets/css/modal-form.css.
+{% endcomment %}
+<form method="post" action="{{ action }}" enctype="multipart/form-data" class="mf-form" novalidate>
+    {% csrf_token %}
+    <header class="mf-head">
+        <div>
+            <h2 id="mf-title">{{ heading }}</h2>
+            {% if subheading %}<p>{{ subheading }}</p>{% endif %}
+        </div>
+        <a href="{{ list_url }}" class="mf-close" data-mf-close aria-label="Close without saving">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </a>
+    </header>
+
+    <div class="mf-body">
+        {% if form.errors %}
+        <div class="mf-alert" role="alert">
+            <strong>Not saved.</strong>
+            {% if form.non_field_errors %}{% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}{% else %}<span>Check the fields marked below.</span>{% endif %}
+        </div>
+        {% endif %}
+
+        <div class="mf-grid" style="margin-top: 16px;">
+            {% for field in form.visible_fields %}
+            {% if field.widget_type != 'checkbox' %}
+            <div class="mf-field{% if field.widget_type == 'textarea' or field.widget_type == 'clearablefile' %} is-wide{% endif %}{% if field.errors %} has-error{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="mf-req" aria-hidden="true">*</span>{% endif %}</label>
+                {{ field }}
+                {% if field.help_text %}<small class="mf-hint">{{ field.help_text }}</small>{% endif %}
+                {% for error in field.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+
+        <fieldset>
+            <legend>Options</legend>
+            <div class="mf-switches">
+                {% for field in form.visible_fields %}
+                {% if field.widget_type == 'checkbox' %}
+                <label>{{ field }} <span>{{ field.label }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</span></label>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </fieldset>
+    </div>
+
+    <footer class="mf-foot">
+        <span class="mf-status" aria-live="polite"></span>
+        <a href="{{ list_url }}" class="mf-btn" data-mf-close>Cancel</a>
+        <button type="submit" class="mf-btn is-primary">{{ submit_label }}</button>
+    </footer>
+</form>

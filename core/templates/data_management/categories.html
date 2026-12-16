@@ -4,6 +4,8 @@
 <head>
     {% include 'base/common/head.html' %}
     <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
+    <script src="{% static 'assets/js/modal_form.js' %}" defer></script>
 </head>
 
 <body>
@@ -16,8 +18,14 @@
             <div class="lp-head">
                 <div>
                     <h1>Categories</h1>
-                    <p>{{ total_count }} categor{{ total_count|pluralize:"y,ies" }}{% if request.user.is_category_manager or request.user.is_importer %} assigned to you{% endif %}. Each groups the indicators of one sector under a topic.</p>
+                    <p>{{ total_count }} categor{{ total_count|pluralize:"y,ies" }}{% if not request.user.is_superuser and request.user.is_category_manager or not request.user.is_superuser and request.user.is_importer %} assigned to you{% endif %}. Each groups the indicators of one sector under a topic.</p>
                 </div>
+                {% if request.user.is_superuser %}
+                <a href="{% url 'add_category' %}{% if selected_topic %}?topic={{ selected_topic }}{% endif %}" class="lp-btn is-primary" data-modal-form>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    New category
+                </a>
+                {% endif %}
             </div>
 
             <div class="lp-panel">
@@ -71,6 +79,9 @@
                                     {% endif %}
                                 </td>
                                 <td class="num">
+                                    {% if request.user.is_superuser %}
+                                    <span class="lp-actions"><a href="{% url 'edit_category' cat.id %}" data-modal-form title="Edit category" aria-label="Edit {{ cat.name_ENG }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg></a></span>
+                                    {% endif %}
                                     <a href="{% url 'data_indicators' %}?category={{ cat.id }}" class="lp-row-link" aria-label="View the indicators in {{ cat.name_ENG }}">
                                         View indicators
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -101,12 +112,12 @@
                     <strong>No category matches these filters</strong>
                     <span>Try a different name or code, or another topic.</span>
                     <a href="{% url 'data_categories' %}" class="lp-btn">Clear filters</a>
-                    {% elif request.user.is_category_manager or request.user.is_importer %}
+                    {% elif not request.user.is_superuser and request.user.is_category_manager or not request.user.is_superuser and request.user.is_importer %}
                     <strong>No categories are assigned to you yet</strong>
                     <span>An administrator assigns categories under User Management.</span>
                     {% else %}
                     <strong>No categories yet</strong>
-                    <span>Categories are created by an administrator.</span>
+                    <span>{% if request.user.is_superuser %}Create the first one with "New category".{% else %}Categories are created by an administrator.{% endif %}</span>
                     {% endif %}
                 </div>
                 {% endif %}

@@ -18,7 +18,8 @@ def save_indicator_data_bulk(request):
 
         saved = 0
 
-        default_verified = True if user.is_category_manager else False
+        # Values entered by a category manager or an administrator count as verified; an importer's wait for review.
+        default_verified = bool(user.is_category_manager or user.is_superuser)
 
         for item in data_list:
             indicator_id = item.get('indicator_id')

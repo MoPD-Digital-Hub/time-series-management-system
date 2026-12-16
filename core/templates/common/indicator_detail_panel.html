@@ -1,11 +1,15 @@
 {% load static %}
 {% comment %}
 An indicator's detail page, shared by Data Management and the main data view.
-Pass `manage=True` where the reader may edit (Data Management), and `explorer_url`, the Data Explorer of
+Pass `manage=True` in Data Management (the Edit button then shows when the view sets `can_edit`), and `explorer_url`, the Data Explorer of
 that area. Needs `indicator` and `series` (Base/indicator_series.py) in the context.
 Behaviour: static/assets/js/indicator_page.js. Styles: static/assets/css/indicator.css.
 {% endcomment %}
 <link rel="stylesheet" href="{% static 'assets/css/indicator.css' %}">
+{% if manage %}
+<link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
+<script src="{% static 'assets/js/modal_form.js' %}" defer></script>
+{% endif %}
 
 <article class="ind" id="indicator-detail" data-indicator-id="{{ indicator.id }}">
 
@@ -24,11 +28,11 @@ Behaviour: static/assets/js/indicator_page.js. Styles: static/assets/css/indicat
         <div class="ind-actions">
             <a href="{{ explorer_url }}?ind={{ indicator.id }}" class="ind-btn">Compare in Data Explorer</a>
             {% if manage %}
-            {% if request.user.is_category_manager or request.user.is_importer %}
+            {% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %}
             <a href="{% url 'data_entry' %}?indicators={{ indicator.id }}" class="ind-btn">Enter data</a>
             {% endif %}
-            {% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %}
-            <a href="{% url 'edit_indicator_page' indicator.id %}" class="ind-btn is-primary">
+            {% if can_edit %}
+            <a href="{% url 'edit_indicator_page' indicator.id %}" class="ind-btn is-primary" data-edit-indicator>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg>
                 Edit
             </a>
@@ -92,7 +96,7 @@ Behaviour: static/assets/js/indicator_page.js. Styles: static/assets/css/indicat
                     <div><dt>Unit, quarterly</dt><dd>{{ indicator.measurement_units_quarter|default:"Not set" }}</dd></div>
                     <div><dt>Unit, monthly</dt><dd>{{ indicator.measurement_units_month|default:"Not set" }}</dd></div>
                     <div><dt>Data type</dt><dd>{{ indicator.get_data_type_display|default:"Not set" }}</dd></div>
-                    <div><dt>Frequency</dt><dd>{{ indicator.get_frequency_display|capfirst|default:"Not set" }}</dd></div>
+                    <div><dt>Frequency</dt><dd>{{ indicator.get_frequency_display|default:"Not set"|capfirst }}</dd></div>
                     <div><dt>A good result is</dt><dd>{{ indicator.get_kpi_characteristics_display|default:"Not set" }}</dd></div>
                 </dl>
             </div>
