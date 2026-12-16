@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "core/templates/data_management/edit_profile.html"
+        ],
+        "createdAt": "2026-12-16T13:18:49.181Z",
+        "reason": "agent: detector cannot follow Django {% static %} stylesheet links, so it never sees the 1.75rem page title against 0.875rem body text defined in list-page.css and auth.css"
+      }
+    ]
+  }
+}
