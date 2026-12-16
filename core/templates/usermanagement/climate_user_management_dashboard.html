@@ -4,17 +4,19 @@
 {% include 'base/common/head.html' %}
 
 
+<link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
 <body>
     {% include "base/common/climate_sidebar.html" %}
     {% url 'climate_dashboard' as climate_home %}{% include 'base/common/header.html' with area_name="Climate" area_url=climate_home %}
 
     </div><!-- [ Main Content ] start -->
     <div class="pc-container">
-        <div class="pc-content">
+        <div class="pc-content ts-page cl-page">
 
-            <div class="flex flex-col sm:flex-row gap-4 sm:gap-6 mb-6">
-                <div class="flex-1 min-w-0">
-                    <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">User Management</h2>
+            <div class="lp-head">
+                <div>
+                    <h1>User Management</h1>
+                    <p>Who manages and enters climate data, and what is waiting for review.</p>
                 </div>
             </div>
 
@@ -224,7 +226,7 @@
         const RECENT_TABLE_DATA_SUBMISSIONS_URL = "{% url 'recent_table_data_submissions_api' %}";
     </script>
 
-    <script src="{% static 'assets/js/dashboard.js' %}"></script>
+    <script src="{% static 'assets/js/dashboard.js' %}?v=3"></script>
 
 
 </body>

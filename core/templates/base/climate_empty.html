@@ -1,0 +1,33 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+</head>
+
+{# The climate dashboard before anyone has created the Climate topic. #}
+<body>
+    {% include "base/common/climate_sidebar.html" %}
+
+    <div class="pc-container">
+        <div class="pc-content ts-page">
+            <div class="lp-head">
+                <div>
+                    <h1>Climate Dashboard</h1>
+                    <p>Indicators, documents and analysis for the Climate topic.</p>
+                </div>
+            </div>
+            <div class="lp-panel">
+                <div class="lp-empty">
+                    <strong>There is no Climate topic yet</strong>
+                    <span>This area shows the indicators and documents filed under a topic named "Climate". An administrator creates it under Topics in Data Management.</span>
+                    {% if request.user.is_superuser %}<a href="{% url 'data_topics' %}" class="lp-btn is-primary">Open Topics</a>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% include 'usermanagement/common/js.html' %}
+</body>
+</html>

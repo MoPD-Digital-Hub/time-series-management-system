@@ -445,3 +445,112 @@ main.climate-main-content .btn-primary:hover { background: var(--ts-accent, #1d4
 @media (max-width: 1024px) {
     main.climate-main-content .content-card, main.climate-main-content .card { max-width: 100%; overflow-x: auto; }
 }
+
+/* =====================================================================================================
+   Inner pages. Every climate page marks its content .cl-page (with .ts-page for the colours). The older
+   pages are built from Bootstrap and Tailwind utility classes, much of it written by their scripts, so
+   this skin re-dresses those classes in the shared look instead of rewriting each script's markup.
+   ===================================================================================================== */
+.cl-page { color: var(--ts-text); font-size: 0.875rem; }
+.cl-head { padding: 0 24px; margin-top: 20px; }
+main.climate-main-content.cl-page > .p-4, main.climate-main-content.cl-page > .content-body { padding: 0 24px 24px !important; }
+@media (max-width: 720px) { .cl-head { padding: 0 16px; } main.climate-main-content.cl-page > .p-4, main.climate-main-content.cl-page > .content-body { padding: 0 16px 16px !important; } }
+.cl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cl-actions i.fas, .cl-actions i.far, .lp-head .btn i { display: none; }       /* header buttons read by their words */
+.cl-chip { padding: 2px 8px; border: 1px solid var(--ts-line); border-radius: 6px; font-size: 0.75rem; font-weight: 500; color: var(--ts-text); white-space: nowrap; }
+.cl-name { font-weight: 600; color: var(--ts-ink); }
+
+/* Headings inside cards and sections. */
+.cl-page h2, .cl-page h3, .cl-page h4, .cl-page h5, .cl-page h6 { color: var(--ts-ink); letter-spacing: -0.01em; }
+.cl-page h5, .cl-page .card-title { font-size: 1rem; font-weight: 600; }
+.cl-page h6 { font-size: 0.875rem; font-weight: 600; }
+
+/* Cards and panels. */
+.cl-page .card, .cl-page .content-card, .cl-page .stat-card {
+    border: 1px solid var(--ts-line) !important; border-radius: 12px !important; background: var(--ts-surface) !important;
+    box-shadow: none !important; color: var(--ts-text);
+}
+.cl-page .card-header, .cl-page .card-footer { background: transparent !important; border-color: var(--ts-line) !important; }
+.cl-page .content-card { padding: 16px; margin-bottom: 16px; }
+.cl-page .content-card .card-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--ts-ink); }
+.cl-page .card-title i, .cl-page h6 i, .cl-page h5 i { color: var(--ts-muted); }
+
+/* Buttons. */
+.cl-page .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 14px; border: 1px solid var(--ts-line); border-radius: 8px; background: var(--ts-surface); font-size: 0.875rem; font-weight: 600; color: var(--ts-ink); box-shadow: none !important; transform: none !important; transition: background-color 0.12s ease-out, border-color 0.12s ease-out; }
+.cl-page .btn:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.cl-page .btn-sm { min-height: 30px; padding: 0 10px; font-size: 0.8125rem; }
+.cl-page .btn-primary, .cl-page .btn-success { border-color: var(--ts-accent); background: var(--ts-accent); color: #fff; }
+.cl-page .btn-primary:hover, .cl-page .btn-success:hover { background: var(--ts-accent); color: #fff; filter: brightness(0.93); }
+[data-pc-theme="dark"] .cl-page .btn-primary, [data-pc-theme="dark"] .cl-page .btn-success { color: #0f1722; }
+.cl-page .btn-danger, .cl-page .btn-outline-danger { border-color: #e7b4ae; background: transparent; color: #b42318; }
+.cl-page .btn-danger:hover, .cl-page .btn-outline-danger:hover { background: #fdecea; color: #b42318; }
+[data-pc-theme="dark"] .cl-page .btn-danger, [data-pc-theme="dark"] .cl-page .btn-outline-danger { border-color: #6e2b25; color: #ff9c8f; }
+[data-pc-theme="dark"] .cl-page .btn-danger:hover, [data-pc-theme="dark"] .cl-page .btn-outline-danger:hover { background: #3a1a17; color: #ff9c8f; }
+.cl-page .btn.disabled, .cl-page .btn:disabled { opacity: 0.55; pointer-events: none; }
+.cl-page .btn:focus-visible, .cl-page .filter-btn:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 2px; }
+.cl-page .filter-btn { min-height: 34px; padding: 0 12px; border: 1px solid var(--ts-line); border-radius: 8px; background: var(--ts-surface); font-size: 0.8125rem; font-weight: 600; color: var(--ts-text); }
+.cl-page .filter-btn:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.cl-page .filter-btn.active { border-color: var(--ts-accent); background: var(--ts-accent-ground); color: var(--ts-accent); }
+
+/* Forms. */
+.cl-page .form-label, .cl-page label { font-size: 0.8125rem; font-weight: 600; color: var(--ts-ink); }
+.cl-page .form-control, .cl-page .form-select, .cl-page .search-input, .cl-page input[type="text"], .cl-page input[type="search"], .cl-page input[type="email"], .cl-page input[type="number"], .cl-page select, .cl-page textarea {
+    min-height: 38px; border: 1px solid var(--ts-line); border-radius: 8px; background-color: var(--ts-ground); font-size: 0.875rem; color: var(--ts-ink); box-shadow: none;
+}
+.cl-page .search-input { width: 100%; padding: 0 12px; }
+.cl-page .form-control:focus, .cl-page .form-select:focus, .cl-page .search-input:focus, .cl-page input:focus, .cl-page select:focus, .cl-page textarea:focus { outline: 2px solid var(--ts-accent); outline-offset: 1px; border-color: var(--ts-line); background-color: var(--ts-surface); box-shadow: none; }
+.cl-page input[type="radio"], .cl-page input[type="checkbox"] { min-height: 0; accent-color: var(--ts-accent); }
+.cl-page ::placeholder { color: var(--ts-muted); opacity: 1; }
+
+/* Tables. */
+.cl-page .table-responsive { overflow-x: auto; }
+.cl-page .table, .cl-page .data-table { width: 100%; margin: 0; border-collapse: collapse; font-size: 0.875rem; color: var(--ts-text); --bs-table-bg: transparent; }
+.cl-page .table th, .cl-page .table td, .cl-page .data-table th, .cl-page .data-table td { padding: 12px 16px; border: 0; border-bottom: 1px solid var(--ts-line); background: transparent; vertical-align: middle; color: inherit; box-shadow: none; }
+.cl-page .table thead th, .cl-page .data-table thead th, .cl-page .data-table th { padding-top: 10px; padding-bottom: 10px; background: var(--ts-ground); font-size: 0.75rem; font-weight: 600; text-transform: none; letter-spacing: 0; white-space: nowrap; color: var(--ts-muted); }
+.cl-page .table tbody tr:last-child td, .cl-page .data-table tbody tr:last-child td { border-bottom: 0; }
+.cl-page .table-hover tbody tr:hover td, .cl-page .data-table tbody tr:hover td { background: var(--ts-ground); }
+.cl-page .card > .card-body:has(> .table-responsive) { padding: 0; }
+.cl-page .card:has(> .card-body > .table-responsive) { overflow: hidden; }
+
+/* Small labels: status pills become plain coloured words with a dot, as on the other pages. */
+.cl-page .badge, .cl-page .badge-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--ts-line); border-radius: 6px; background: transparent !important; font-size: 0.75rem; font-weight: 600; color: var(--ts-text) !important; }
+.cl-page .badge.bg-success, .cl-page .badge.bg-light-success, .cl-page .status-active, .cl-page .text-success { color: #15803d !important; }
+.cl-page .badge.bg-warning, .cl-page .status-pending, .cl-page .text-warning { color: #b45309 !important; }
+.cl-page .badge.bg-danger, .cl-page .text-danger { color: #b42318 !important; }
+[data-pc-theme="dark"] .cl-page .badge.bg-success, [data-pc-theme="dark"] .cl-page .status-active, [data-pc-theme="dark"] .cl-page .text-success { color: #4ade80 !important; }
+[data-pc-theme="dark"] .cl-page .badge.bg-warning, [data-pc-theme="dark"] .cl-page .status-pending, [data-pc-theme="dark"] .cl-page .text-warning { color: #f5b55c !important; }
+[data-pc-theme="dark"] .cl-page .badge.bg-danger, [data-pc-theme="dark"] .cl-page .text-danger { color: #ff9c8f !important; }
+
+/* Filter tabs (the submissions pages) and pagination. */
+.cl-page .nav-tabs, .cl-page .nav-pills { gap: 2px; border: 0; }
+.cl-page .nav-link { height: 36px; padding: 0 12px; display: inline-flex; align-items: center; border: 0 !important; border-radius: 8px !important; background: transparent; font-size: 0.875rem; font-weight: 600; color: var(--ts-muted); }
+.cl-page .nav-link:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.cl-page .nav-link.active { background: var(--ts-accent-ground) !important; color: var(--ts-accent) !important; }
+.cl-page .pagination { gap: 4px; margin: 0; }
+.cl-page .page-link { min-width: 34px; height: 34px; display: grid; place-items: center; padding: 0 8px; border: 1px solid var(--ts-line); border-radius: 8px !important; background: var(--ts-surface); font-size: 0.8125rem; font-weight: 600; color: var(--ts-text); }
+.cl-page .page-item.active .page-link { border-color: var(--ts-accent); background: var(--ts-accent-ground); color: var(--ts-accent); }
+.cl-page .alert { border: 1px solid var(--ts-line); border-radius: 10px; background: var(--ts-ground); color: var(--ts-ink); }
+
+/* The utility colours those pages hard-code, moved onto the shared tokens so dark mode holds. */
+.cl-page .bg-white, .cl-page .bg-light, .cl-page .bg-light-subtle, .cl-page .bg-gray-50 { background-color: var(--ts-surface) !important; }
+.cl-page .text-dark, .cl-page .text-gray-800, .cl-page .text-gray-700, .cl-page .text-slate-800 { color: var(--ts-ink) !important; }
+.cl-page .text-muted, .cl-page .text-gray-600, .cl-page .text-gray-500, .cl-page .text-gray-400, .cl-page small { color: var(--ts-muted) !important; }
+.cl-page .text-primary, .cl-page .text-primary-500 { color: var(--ts-accent) !important; }
+.cl-page .border, .cl-page .border-top, .cl-page .border-bottom, .cl-page .border-start, .cl-page .border-gray-200, .cl-page .border-theme-border { border-color: var(--ts-line) !important; }
+.cl-page .shadow-sm, .cl-page .shadow, .cl-page .shadow-lg { box-shadow: none !important; }
+.cl-page .rounded-xl.bg-primary-500, .cl-page .rounded-xl.bg-warning-500, .cl-page .rounded-xl.bg-success-500, .cl-page .rounded-xl.bg-danger-500 { background: var(--ts-hover) !important; color: var(--ts-ink) !important; font-variant-numeric: tabular-nums; }
+.cl-page .bg-primary-subtle, .cl-page .bg-info-subtle, .cl-page .bg-warning-subtle, .cl-page .bg-success-subtle, .cl-page [class*="bg-primary-500/10"], .cl-page [class*="bg-warning-500/10"], .cl-page [class*="bg-success-500/10"], .cl-page [class*="bg-danger-500/10"], .cl-page .bg-dark { background: var(--ts-hover) !important; color: var(--ts-ink) !important; }
+.cl-page .bg-primary-subtle i, .cl-page .bg-info-subtle i, .cl-page .bg-warning-subtle i, .cl-page .bg-dark i { color: var(--ts-ink) !important; }
+
+/* Dashboard charts keep their own canvases; give them even room. */
+.cl-page .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.cl-page .analytics-grid .content-card { margin: 0; }
+.cl-page .chart-wrapper { position: relative; height: 260px; }
+/* The dashboard's intro card: its icon tile used a glyph the icon font does not have. */
+.cl-page .content-card .bg-dark.p-3 { display: none; }
+.cl-page .content-card h3 { font-size: 1.125rem; }
+@media (max-width: 720px) { .cl-page .border-start { border-left: 0 !important; padding-left: 0 !important; } .cl-page .chart-wrapper { height: 220px; } }
+/* A wide table scrolls inside its card instead of widening the page. */
+.cl-page .content-card:has(> .data-table), .cl-page .content-card:has(> table) { overflow-x: auto; }
+.cl-page .analytics-grid { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.cl-page .content-card, .cl-page .card { min-width: 0; max-width: 100%; }

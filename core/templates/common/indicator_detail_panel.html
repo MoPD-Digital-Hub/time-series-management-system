@@ -5,10 +5,10 @@ Pass `manage=True` in Data Management (the Edit button then shows when the view 
 that area. Needs `indicator` and `series` (Base/indicator_series.py) in the context.
 Behaviour: static/assets/js/indicator_page.js. Styles: static/assets/css/indicator.css.
 {% endcomment %}
-<link rel="stylesheet" href="{% static 'assets/css/indicator.css' %}">
+<link rel="stylesheet" href="{% static 'assets/css/indicator.css' %}?v=3">
 {% if manage %}
-<link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
-<script src="{% static 'assets/js/modal_form.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+<script src="{% static 'assets/js/modal_form.js' %}?v=3" defer></script>
 {% endif %}
 
 <article class="ind" id="indicator-detail" data-indicator-id="{{ indicator.id }}">
@@ -144,4 +144,4 @@ Behaviour: static/assets/js/indicator_page.js. Styles: static/assets/css/indicat
 </article>
 
 {{ series|json_script:"indicator-series" }}
-<script src="{% static 'assets/js/indicator_page.js' %}" defer></script>
+<script src="{% static 'assets/js/indicator_page.js' %}?v=3" defer></script>

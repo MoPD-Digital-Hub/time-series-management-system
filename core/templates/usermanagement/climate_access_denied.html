@@ -3,6 +3,7 @@
 <!doctype html>
 {% include 'base/common/head.html' %}
 
+<link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
 <body>
      {% include "base/common/climate_sidebar.html" %}
          {% url 'climate_dashboard' as climate_home %}{% include 'base/common/header.html' with area_name="Climate" area_url=climate_home %}
@@ -10,32 +11,12 @@
 
     </div><!-- [ Header ] end --><!-- [ Main Content ] start -->
     <div class="pc-container">
-        <div class="pc-content">
-            <div class="row justify-content-center">
-                <div class="col-md-6">
-                    <div class="card">
-                        <div class="card-body text-center">
-                            <div class="mb-4">
-                                <i class="fas fa-exclamation-triangle text-warning" style="font-size: 4rem;"></i>
-                            </div>
-                            
-                            <h3 class="text-danger mb-3">Access Denied</h3>
-                            
-                            <p class="text-muted mb-4">
-                                You don't have permission to access this page. Only data importers can access the importer dashboard.
-                            </p>
-                            
-                            {% if messages %}
-                                {% for message in messages %}
-                                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                                        {{ message }}
-                                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                                    </div>
-                                {% endfor %}
-                            {% endif %}
-                            
-                        </div>
-                    </div>
+        <div class="pc-content ts-page cl-page">
+            <div class="lp-panel">
+                <div class="lp-empty">
+                    <strong>You do not have access to this page</strong>
+                    <span>{% if messages %}{% for message in messages %}{{ message }} {% endfor %}{% else %}Your account does not have the role this page needs. Ask an administrator if you think it should.{% endif %}</span>
+                    <a href="{% url 'climate_dashboard' %}" class="lp-btn">Back to the climate dashboard</a>
                 </div>
             </div>
 

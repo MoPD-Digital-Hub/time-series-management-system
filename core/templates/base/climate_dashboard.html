@@ -40,29 +40,25 @@
             .indicator-drawer { left: 0; }
         }
     </style>
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
 </head>
 
 <body>
     {% include "base/common/climate_sidebar.html" %}
     
 
-    <main class="climate-main-content">
-        <div class="content-header p-4 bg-white border-bottom">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h1 class="h3 fw-bold mb-1">{{ climate_topic.title_ENG }} Management</h1>
-                    <p class="text-muted mb-0">Analytics & Document Library</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <span class="badge bg-primary-subtle text-primary p-2">{{ indicators.count }} Indicators</span>
-                    <span class="badge bg-success-subtle text-success p-2">{{ documents.count }} Documents</span>
-                </div>
+    <main class="climate-main-content ts-page cl-page">
+        <div class="lp-head cl-head">
+            <div>
+                <h1>Climate Dashboard</h1>
+                <p>{{ indicators.count }} indicator{{ indicators.count|pluralize }} and {{ documents.count }} document{{ documents.count|pluralize }} under the {{ climate_topic.title_ENG }} topic.</p>
             </div>
+            <a href="{% url 'climate_data_explorer' %}" class="lp-btn">Open Data Explorer</a>
         </div>
 
         <div class="p-4">
             <!-- Filters -->
-            <div class="content-card mb-4 p-4 bg-white rounded shadow-sm border-0" style="border-left: 6px solid #3b82f6 !important;">
+            <div class="content-card mb-4 p-4 bg-white rounded shadow-sm border-0">
     <div class="d-flex align-items-center gap-4 border-bottom pb-4 mb-4">
         <div class="bg-dark text-white p-3 rounded-3 shadow-sm">
             <i class="fas fa-radar fa-2x"></i>

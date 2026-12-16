@@ -3,8 +3,8 @@
 <html lang="en">
 <head>
     {% include 'base/common/head.html' %}
-    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}">
-    <link rel="stylesheet" href="{% static 'assets/css/auth.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/auth.css' %}?v=3">
 </head>
 
 {# Admas AI: a chat over the register. Only the look lives here and in auth.css (ai- classes); the script below, its socket and its element ids and message classes are unchanged. #}
@@ -40,7 +40,7 @@
 {% include 'data_management/common/footer.html' %}
 {% include 'data_management/common/js.html' %}
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{% static 'assets/js/admas_chart.js' %}?v=3"></script>
 
 <script>
 const roomName = "2";
@@ -175,13 +175,8 @@ function renderAiContent(container, text) {
             const cfg = JSON.parse(json);
 
             const wrap = document.createElement("div");
-            wrap.style.margin = "15px 0";
-
-            const canvas = document.createElement("canvas");
-            wrap.appendChild(canvas);
             container.appendChild(wrap);
-
-            renderChart(canvas, cfg);
+            renderChart(wrap, cfg);
         } catch (e) {
             console.error("Invalid JSON chart", e);
         }
@@ -190,22 +185,9 @@ function renderAiContent(container, text) {
     scrollBottom();
 }
 
-function renderChart(canvas, cfg) {
-    new Chart(canvas.getContext("2d"), {
-        type: cfg.type || "bar",
-        data: {
-            labels: cfg.labels,
-            datasets: [{
-                label: cfg.label,
-                data: cfg.data,
-                backgroundColor: "#28a745"
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false
-        }
-    });
+// Drawn as SVG by static/assets/js/admas_chart.js: no chart library to download.
+function renderChart(host, cfg) {
+    admasChart(host, cfg);
 }
 
 /* Auto scroll */

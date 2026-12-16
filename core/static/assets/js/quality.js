@@ -31,9 +31,10 @@
         paint();
     });
 
-    function ask(question, then) {
+    function ask(question, then, label) {
         if (!dialog || !dialog.showModal) { if (window.confirm(question)) then(); return; }
         dialog.querySelector('p').textContent = question;
+        dialog.querySelector('[data-yes]').textContent = label || 'Yes, go ahead';     // the button names what it does
         dialog.querySelector('[data-yes]').onclick = function () { dialog.close(); then(); };
         dialog.querySelector('[data-no]').onclick = function () { dialog.close(); };
         dialog.showModal();
@@ -54,7 +55,7 @@
         ask(question, function () {
             agreed = true;
             if (form.requestSubmit) form.requestSubmit(button); else button.click();
-        });
+        }, /^Send back/.test(question) ? 'Send back' : /^Approve/.test(question) ? 'Approve' : '');
     });
 
     paint();

@@ -4,6 +4,9 @@
     dir="ltr" data-pc-theme_contrast="" data-pc-theme="dark">
 
 <head>
+    <script id="ts-theme-early">/* the remembered theme, set before anything is painted */
+        try { document.documentElement.setAttribute('data-pc-theme', localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'); } catch (e) {}
+    </script>
     <title>Home | MoPD Dashboard</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=0,minimal-ui">

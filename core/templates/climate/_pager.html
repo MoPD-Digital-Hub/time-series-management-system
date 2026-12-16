@@ -1,0 +1,13 @@
+{# Pages of a climate list. Needs `page_obj`. Styles: static/assets/css/list-page.css. #}
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="lp-pager" aria-label="Pages">
+    <span>Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }}</span>
+    <ul class="lp-pages">
+        <li>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}" aria-label="Previous page">‹</a>{% else %}<span class="is-off" aria-hidden="true">‹</span>{% endif %}</li>
+        {% for num in page_obj.paginator.page_range %}
+        <li>{% if page_obj.number == num %}<span aria-current="page">{{ num }}</span>{% else %}<a href="?page={{ num }}">{{ num }}</a>{% endif %}</li>
+        {% endfor %}
+        <li>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}" aria-label="Next page">›</a>{% else %}<span class="is-off" aria-hidden="true">›</span>{% endif %}</li>
+    </ul>
+</nav>
+{% endif %}
