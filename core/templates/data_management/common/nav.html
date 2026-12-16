@@ -79,7 +79,7 @@
                 {% if request.user.is_category_manager or request.user.is_superuser or request.user.is_importer %}
                 <li class="pc-item pc-caption">Governance</li>
                 {% endif %}
-                {% if request.user.is_category_manager %}
+                {% if request.user.is_category_manager or request.user.is_superuser %}
                 <li class="pc-item {% if request.resolver_match.url_name == 'verification_dashboard' %}active{% endif %}">
                     <a href="{% url 'verification_dashboard' %}" class="pc-link"{% if request.resolver_match.url_name == 'verification_dashboard' %} aria-current="page"{% endif %} title="Quality Control">
                         <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.5 3 8 7.5 9.5 4.5-1.500 7.5-5 7.500-9.500V6z"/><path d="m9 12 2.200 2.200L15.200 10"/></svg></span>
@@ -103,7 +103,7 @@
                     </a>
                 </li>
                 {% endif %}
-                {% if request.user.is_importer %}
+                {% if request.user.is_authenticated %}
                 <li class="pc-item {% if request.resolver_match.url_name == 'edit_profile' %}active{% endif %}">
                     <a href="{% url 'edit_profile' %}" class="pc-link"{% if request.resolver_match.url_name == 'edit_profile' %} aria-current="page"{% endif %} title="Edit Profile">
                         <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.800-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg></span>
