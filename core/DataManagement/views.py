@@ -1,7 +1,7 @@
 import json
 from django.http import HttpResponse
 from types import SimpleNamespace
-from django.db.models import Max
+from django.db.models import F, Max
 from django.db import transaction
 from django.urls import reverse
 from django.core.exceptions import PermissionDenied
@@ -183,7 +183,10 @@ def dashboard_index(request):
 
 @login_required
 def data_explorer(request):
-    topics = Topic.objects.prefetch_related('categories__indicators').filter()
+    # Regular topics first, initiatives after them; within each group by rank, then by name.
+    topics = Topic.objects.prefetch_related('categories__indicators').order_by(
+        'is_initiative', F('rank').asc(nulls_last=True), 'title_ENG'
+    )
     context = {
         'topics': topics,
     }
