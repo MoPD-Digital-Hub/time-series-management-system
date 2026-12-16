@@ -166,3 +166,79 @@ class CategoryForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['topic'].required = True
         self.fields['topic'].empty_label = 'Choose a topic'
+
+
+
+class UserAccountForm(forms.Form):
+    """One account under User Management: who they are and which categories (and, for administrators,
+    projects) they are given. The view decides the role; see views.manage_user_form."""
+    first_name = forms.CharField(max_length=150, label='First name')
+    last_name = forms.CharField(max_length=150, label='Last name')
+    email = forms.EmailField(label='Email', help_text='They sign in with this address.')
+    ROLES = [
+        ('admin', 'Administrator', 'Sees and changes everything, including users.'),
+        ('manager', 'Category manager', 'Answers for the categories you choose.'),
+        ('importer', 'Data importer', 'Enters figures for a category manager.'),
+    ]
+    role = forms.ChoiceField(choices=[(key, label) for key, label, _ in ROLES], widget=forms.RadioSelect)
+    reports_to = forms.ModelChoiceField(queryset=None, required=False, label='Reports to', empty_label='Choose a category manager')
+    categories = forms.ModelMultipleChoiceField(queryset=None, required=False, widget=forms.CheckboxSelectMultiple)
+    projects = forms.ModelMultipleChoiceField(queryset=None, required=False, widget=forms.CheckboxSelectMultiple)
+    is_active = forms.BooleanField(required=False, label='Account is active', help_text='Turn off to stop this person signing in. Their past entries stay.')
+
+    def __init__(self, *args, instance=None, editor=None, categories=None, projects=None, **kwargs):
+        self.instance = instance
+        initial = kwargs.setdefault('initial', {})
+        if instance:
+            initial.update({
+                'first_name': instance.first_name, 'last_name': instance.last_name, 'email': instance.email,
+                'is_active': instance.is_active,
+                'categories': list(instance.managed_categories.values_list('category_id', flat=True)),
+                'projects': list(instance.managed_projects.values_list('id', flat=True)),
+            })
+            initial['role'] = 'admin' if instance.is_superuser else 'manager' if instance.is_category_manager else 'importer' if instance.is_importer else ''
+            initial['reports_to'] = instance.manager_id
+        else:
+            initial.setdefault('role', 'manager')
+        super().__init__(*args, **kwargs)
+        self.fields['categories'].queryset = categories
+        # Only an administrator chooses roles, and never their own: nobody removes their own access by accident.
+        from UserManagement.models import CustomUser
+        if not (editor and editor.is_superuser) or (instance and instance.pk == editor.pk):
+            del self.fields['role'], self.fields['reports_to']
+        else:
+            managers = CustomUser.objects.filter(is_category_manager=True, is_active=True)
+            if instance:
+                managers = managers.exclude(pk=instance.pk)
+            self.fields['reports_to'].queryset = managers.order_by('first_name', 'last_name', 'email')
+            self.fields['reports_to'].label_from_instance = lambda u: u.get_full_name() or u.email
+            self.fields['reports_to'].widget.attrs['class'] = 'form-control'
+            self.role_cards = [
+                {'key': key, 'label': label, 'hint': hint, 'checked': (self['role'].value() or '') == key}
+                for key, label, hint in self.ROLES
+            ]
+        if projects is None:
+            del self.fields['projects']
+        else:
+            self.fields['projects'].queryset = projects
+        # Nobody deactivates a new account, or their own.
+        if not instance or (editor and instance.pk == editor.pk):
+            del self.fields['is_active']
+        for name in ('first_name', 'last_name', 'email'):
+            self.fields[name].widget.attrs.update({'class': 'form-control', 'autocomplete': 'off'})
+
+    def clean_email(self):
+        from UserManagement.models import CustomUser
+        email = self.cleaned_data['email'].strip()
+        taken = CustomUser.objects.filter(email__iexact=email)
+        if self.instance:
+            taken = taken.exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError('Another account already uses this email.')
+        return email
+
+    def clean(self):
+        data = super().clean()
+        if data.get('role') == 'importer' and 'reports_to' in self.fields and not data.get('reports_to'):
+            self.add_error('reports_to', 'Choose the category manager this importer reports to.')
+        return data

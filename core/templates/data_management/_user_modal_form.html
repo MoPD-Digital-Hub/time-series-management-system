@@ -1,0 +1,110 @@
+{% comment %}
+Add or edit an account, for the modal (static/assets/js/modal_form.js) or the page user_form.html.
+Needs `form`, `instance`, `heading`, `subheading`, `submit_label`, `action` and `list_url`.
+{% endcomment %}
+<form method="post" action="{{ action }}" class="mf-form" novalidate>
+    {% csrf_token %}
+    <header class="mf-head">
+        <div>
+            <h2 id="mf-title">{{ heading }}</h2>
+            {% if subheading %}<p>{{ subheading }}</p>{% endif %}
+        </div>
+        <a href="{{ list_url }}" class="mf-close" data-mf-close aria-label="Close without saving">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </a>
+    </header>
+
+    <div class="mf-body">
+        {% if form.errors %}
+        <div class="mf-alert" role="alert"><strong>Not saved.</strong> <span>Check the fields marked below.</span></div>
+        {% endif %}
+
+        <div class="mf-grid" style="margin-top: 16px;">
+            {% include 'data_management/_modal_field.html' with field=form.first_name %}
+            {% include 'data_management/_modal_field.html' with field=form.last_name %}
+            {% include 'data_management/_modal_field.html' with field=form.email wide=True hint=form.email.help_text %}
+
+            {% if form.role %}
+            <div class="mf-field is-wide{% if form.role.errors %} has-error{% endif %}">
+                <span class="mf-label" id="um-role">Role <span class="mf-req" aria-hidden="true">*</span></span>
+                <div class="um-roles" role="radiogroup" aria-labelledby="um-role">
+                    {% for card in form.role_cards %}
+                    <label><input type="radio" name="role" value="{{ card.key }}" {% if card.checked %}checked{% endif %}> <span><strong>{{ card.label }}</strong><small>{{ card.hint }}</small></span></label>
+                    {% endfor %}
+                </div>
+                {% for error in form.role.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+            </div>
+            <div class="mf-field is-wide um-if-importer{% if form.reports_to.errors %} has-error{% endif %}">
+                <label for="{{ form.reports_to.id_for_label }}">Reports to <span class="mf-req" aria-hidden="true">*</span></label>
+                {{ form.reports_to }}
+                <small class="mf-hint">The category manager who reviews what this importer enters.</small>
+                {% for error in form.reports_to.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+            </div>
+            <p class="mf-hint is-wide um-if-admin" style="grid-column: 1 / -1; margin: 0;">An administrator works on every category, so there is nothing to assign.</p>
+            {% endif %}
+
+            <div class="mf-field is-wide um-if-scoped{% if form.categories.errors %} has-error{% endif %}">
+                <span class="mf-label" id="um-cats">Categories</span>
+                <div class="mf-multi" data-placeholder="Choose the categories they work on" data-noun="categories">
+                    <div class="mf-multi-panel">
+                        <div class="mf-multi-search">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                            <input type="search" placeholder="Search categories" aria-label="Search categories" autocomplete="off">
+                        </div>
+                        <div class="mf-multi-list" role="group" aria-labelledby="um-cats">
+                            {% for box in form.categories %}
+                            {% ifchanged box.data.value.instance.topic_id %}<div class="mf-multi-group">{{ box.data.value.instance.topic.title_ENG|default:"No topic" }}</div>{% endifchanged %}
+                            <label><input type="checkbox" name="categories" value="{{ box.data.value }}" {% if box.data.selected %}checked{% endif %}> <span>{{ box.data.value.instance.name_ENG }}</span></label>
+                            {% empty %}
+                            <span class="mf-hint">No categories are assigned to you yet, so there are none to hand on. Ask an administrator.</span>
+                            {% endfor %}
+                            <p class="mf-multi-none" hidden>No category matches that search.</p>
+                        </div>
+                    </div>
+                </div>
+                <small class="mf-hint">{% if request.user.is_superuser %}They see and answer for only these categories.{% else %}They can enter figures only for these. You can hand on only your own categories.{% endif %}</small>
+                {% for error in form.categories.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+            </div>
+
+            {% if form.projects %}
+            <div class="mf-field is-wide um-if-scoped{% if form.projects.errors %} has-error{% endif %}">
+                <span class="mf-label" id="um-projects">Projects</span>
+                <div class="mf-multi" data-placeholder="None" data-noun="projects">
+                    <div class="mf-multi-panel">
+                        <div class="mf-multi-search">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                            <input type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off">
+                        </div>
+                        <div class="mf-multi-list" role="group" aria-labelledby="um-projects">
+                            {% for box in form.projects %}
+                            <label><input type="checkbox" name="projects" value="{{ box.data.value }}" {% if box.data.selected %}checked{% endif %}> <span>{{ box.data.value.instance.title_ENG }}</span></label>
+                            {% empty %}
+                            <span class="mf-hint">There are no projects yet.</span>
+                            {% endfor %}
+                            <p class="mf-multi-none" hidden>No project matches that search.</p>
+                        </div>
+                    </div>
+                </div>
+                <small class="mf-hint">Optional. They can fill in data for these projects.</small>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if form.is_active %}
+        <fieldset>
+            <legend>Access</legend>
+            <div class="mf-switches">
+                <label>{{ form.is_active }} <span>{{ form.is_active.label }}<small>{{ form.is_active.help_text }}</small></span></label>
+            </div>
+        </fieldset>
+        {% elif not instance %}
+        <p class="mf-hint" style="margin-top: 16px;">The account starts with the standard first-time password. Ask them to change it under Edit Profile after signing in.</p>
+        {% endif %}
+    </div>
+
+    <footer class="mf-foot">
+        <span class="mf-status" aria-live="polite"></span>
+        <a href="{{ list_url }}" class="mf-btn" data-mf-close>Cancel</a>
+        <button type="submit" class="mf-btn is-primary">{{ submit_label }}</button>
+    </footer>
+</form>

@@ -1291,128 +1291,181 @@ def edit_document(request, doc_id):
 
 from django.contrib.auth import update_session_auth_hash
 
+USER_ROLES = [
+    ('admin', 'Administrators', 'Administrator'),
+    ('manager', 'Category managers', 'Category manager'),
+    ('importer', 'Data importers', 'Data importer'),
+]
+USER_ROLE_FILTERS = {
+    'admin': Q(is_superuser=True),
+    'manager': Q(is_category_manager=True, is_superuser=False),
+    'importer': Q(is_importer=True, is_superuser=False),
+}
+
+
+def _manageable_users(user):
+    """The accounts a person may see and change under User Management: an administrator all of them, a
+    category manager the importers who report to them. Anyone else has no business here."""
+    if user.is_superuser:
+        return CustomUser.objects.all()
+    if user.is_category_manager:
+        return CustomUser.objects.filter(manager=user, is_importer=True)
+    raise PermissionDenied("Only administrators and category managers can manage users.")
+
+
+def _assignable_categories(user):
+    """The categories a person may hand to someone else: an administrator any, a manager their own."""
+    categories = Category.objects.filter(is_deleted=False).select_related('topic')
+    if not user.is_superuser:
+        categories = categories.filter(category_managers__manager=user).distinct()
+    return categories.order_by('topic__title_ENG', 'name_ENG')
+
+
 @login_required
 def user_management_dashboard(request):
     user = request.user
-    
-    if user.is_superuser:
-        # Admin sees all Managers
-        users_to_manage = CustomUser.objects.filter(is_category_manager=True).prefetch_related('managed_categories__category')
-        role_label = "Category Managers"
-        
-        # Admin Stats
-        stats = {
-            'total_users': CustomUser.objects.count(),
-            'managers': users_to_manage.count(),
-            'importers': CustomUser.objects.filter(is_importer=True).count(),
-            'unassigned_cats': Category.objects.filter(category_managers__isnull=True).count()
-        }
-    elif user.is_category_manager:
-        # Manager sees only THEIR Importers
-        users_to_manage = CustomUser.objects.filter(manager=user, is_importer=True).prefetch_related('managed_categories__category')
-        role_label = "Data Importers"
-        
-        # Manager Stats
-        stats = {
-            'total_users': users_to_manage.count(),
-            'my_cats': CategoryAssignment.objects.filter(manager=user).count(),
-            'active_importers': users_to_manage.filter(is_active=True).count()
-        }
-    else:
+    try:
+        scope = _manageable_users(user)
+    except PermissionDenied:
         messages.error(request, "Access Denied.")
         return redirect('dashboard_index')
 
+    query = (request.GET.get('q') or '').strip()
+    role = request.GET.get('role') if request.GET.get('role') in USER_ROLE_FILTERS or request.GET.get('role') == 'inactive' else ''
+
+    people = scope
+    if query:
+        people = people.filter(
+            Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(email__icontains=query)
+            | Q(managed_categories__category__name_ENG__icontains=query)
+        ).distinct()
+    if role == 'inactive':
+        people = people.filter(is_active=False)
+    elif role:
+        people = people.filter(USER_ROLE_FILTERS[role])
+    people = people.select_related('manager').prefetch_related(
+        Prefetch('managed_categories', queryset=CategoryAssignment.objects.select_related('category').order_by('category__name_ENG'))
+    ).order_by('-is_active', 'first_name', 'last_name', 'email')
+
+    paginator = Paginator(people, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    for person in page_obj:
+        # An administrator can do everything, so their other roles add nothing to say.
+        person.roles = ['Administrator'] if person.is_superuser else [
+            label for flag, label in (
+                (person.is_category_manager, 'Category manager'), (person.is_importer, 'Data importer'),
+                (person.is_project_manager, 'Project manager'),
+            ) if flag
+        ]
+        names = [a.category.name_ENG for a in person.managed_categories.all()]
+        person.category_names = names[:3]
+        person.more_categories = max(0, len(names) - 3)
+        person.all_categories = ', '.join(names)
+        person.initials = ((person.first_name[:1] + person.last_name[:1]) or person.email[:2]).upper()
+        person.is_self = person.id == user.id
+
+    # The role tabs double as the page's summary: each carries its own count.
+    tabs = [{'key': '', 'label': 'Everyone', 'count': scope.count()}]
+    if user.is_superuser:
+        tabs += [{'key': key, 'label': label, 'count': scope.filter(USER_ROLE_FILTERS[key]).count()} for key, label, _ in USER_ROLES]
+    inactive = scope.filter(is_active=False).count()
+    if inactive or role == 'inactive':
+        tabs.append({'key': 'inactive', 'label': 'Deactivated', 'count': inactive})
+
+    uncovered = []
+    if user.is_superuser:
+        uncovered = list(Category.objects.filter(is_deleted=False, category_managers__isnull=True).select_related('topic').order_by('topic__title_ENG', 'name_ENG'))
+
+    filters = '&'.join(f'{k}={v}' for k, v in (('q', query), ('role', role)) if v)
     context = {
-        'users': users_to_manage,
-        'role_label': role_label,
-        'stats': stats,
-        'all_topics': Topic.objects.prefetch_related('categories').all()
+        'people': page_obj, 'page_obj': page_obj, 'paginator': paginator,
+        'tabs': tabs, 'role': role, 'query': query, 'filters': filters,
+        'total': scope.count(),
+        'uncovered': uncovered,
+        'adds': 'user' if user.is_superuser else 'data importer',
     }
     return render(request, 'data_management/user_management.html', context)
 
 
 @login_required
 def manage_user_form(request, user_id=None):
-    """Handles both Adding and Editing Users"""
-    instance = get_object_or_404(CustomUser, id=user_id) if user_id else None
+    """Add or edit an account, in the modal (static/assets/js/modal_form.js) or on a page of its own.
+    An administrator adds category managers and may edit anyone; a category manager adds and edits the
+    importers who report to them, and can only hand out categories they manage themselves."""
     user = request.user
-    
-    # Determine what categories can be assigned
-    if user.is_superuser:
-        available_topics = Topic.objects.prefetch_related('categories').all()
-        # Add managed_categories as categories for template consistency
-        for topic in available_topics:
-            topic.managed_categories = topic.categories.all()
-    else:
-        # Categories managed by the current user
-        my_cats = CategoryAssignment.objects.filter(manager=user).values_list('category_id', flat=True)
-        
-        # Topics that have at least one of these categories
-        available_topics = Topic.objects.filter(categories__id__in=my_cats).distinct()
-        
-        # Prefetch only the categories the manager can assign
-        available_topics = available_topics.prefetch_related(
-            Prefetch(
-                'categories',
-                queryset=Category.objects.filter(id__in=my_cats),
-                to_attr='managed_categories'
-            )
-        )
+    scope = _manageable_users(user)
+    instance = get_object_or_404(scope, id=user_id) if user_id else None
+    form = UserAccountForm(
+        request.POST or None, instance=instance, editor=user,
+        categories=_assignable_categories(user),
+        projects=ProjectInitiatives.objects.filter(is_initiative=False).order_by('title_ENG') if user.is_superuser else None,
+    )
+    in_modal = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
-
-    if request.method == 'POST':
-        email = request.POST.get('email')
-        first_name = request.POST.get('first_name')
-        last_name = request.POST.get('last_name')
-        selected_categories = request.POST.getlist('categories')
-
-        # Create or Update User
-        if not instance:
-            # Create logic (Password defaults to 'mopd@1234' for simplicity)
-            target_user = CustomUser.objects.create_user(
-                username=email.split('@')[0],
-                email=email,
-                first_name=first_name,
-                last_name=last_name,
-                password='mopd@1234'
-            )
-            # Assign Role based on Creator
-            if user.is_superuser:
-                target_user.is_category_manager = True
+    if request.method == 'POST' and form.is_valid():
+        data = form.cleaned_data
+        with transaction.atomic():
+            if instance:
+                target = instance
+                target.email, target.first_name, target.last_name = data['email'], data['first_name'], data['last_name']
+                if 'is_active' in form.fields:
+                    target.is_active = data['is_active']
+                target.save()
             else:
-                target_user.is_importer = True
-                target_user.manager = user
-            target_user.save()
-        else:
-            target_user = instance
-            target_user.email = email
-            target_user.first_name = first_name
-            target_user.last_name = last_name
-            target_user.save()
+                # A new account starts with the standard first-time password, as before.
+                base = data['email'].split('@')[0][:140] or 'user'
+                username, n = base, 1
+                while CustomUser.objects.filter(username=username).exists():
+                    n += 1
+                    username = f'{base}{n}'
+                target = CustomUser.objects.create_user(
+                    username=username, email=data['email'], first_name=data['first_name'], last_name=data['last_name'],
+                    password='mopd@1234',
+                )
+                if not user.is_superuser:
+                    target.is_importer = True
+                    target.manager = user
+                    target.save()
 
-        # Handle Category Assignments
-        CategoryAssignment.objects.filter(manager=target_user).delete()
-        for cat_id in selected_categories:
-            CategoryAssignment.objects.create(manager=target_user, category_id=cat_id)
+            if 'role' in form.fields:
+                # An administrator chose the role. Administrators also get is_staff, which the older
+                # user pages and the Django admin site check.
+                role = data['role']
+                target.is_superuser = target.is_staff = role == 'admin'
+                target.is_category_manager = role == 'manager'
+                target.is_importer = role == 'importer'
+                target.manager = data['reports_to'] if role == 'importer' else None
+                target.save()
 
-        # Handle Project Assignments (superuser only)
-        if user.is_superuser:
-            selected_projects = request.POST.getlist('projects')
-            target_user.managed_projects.set(
-                ProjectInitiatives.objects.filter(id__in=selected_projects, is_initiative=False)
-            )
+            # Replace only the assignments this editor is allowed to hand out; anything else stays.
+            allowed = set(form.fields['categories'].queryset.values_list('id', flat=True))
+            chosen = {c.id for c in data['categories']}
+            held = set(CategoryAssignment.objects.filter(manager=target, category_id__in=allowed).values_list('category_id', flat=True))
+            CategoryAssignment.objects.filter(manager=target, category_id__in=held - chosen).delete()
+            CategoryAssignment.objects.bulk_create([CategoryAssignment(manager=target, category_id=i) for i in chosen - held])
+            if 'projects' in form.fields:
+                target.managed_projects.set(data['projects'])
 
-        messages.success(request, f"User {target_user.get_full_name()} saved successfully.")
+        name = target.get_full_name() or target.email
+        if in_modal:
+            return JsonResponse({'ok': True, 'title': name})
+        messages.success(request, f"User {name} saved successfully.")
         return redirect('user_management_dashboard')
 
     context = {
+        'form': form,
         'instance': instance,
-        'all_topics': available_topics,
-        'assigned_cat_ids': instance.managed_categories.values_list('category_id', flat=True) if instance else [],
-        'all_projects': ProjectInitiatives.objects.filter(is_initiative=False).order_by('title_ENG'),
-        'assigned_project_ids': list(instance.managed_projects.values_list('id', flat=True)) if instance else [],
-        'title': "Edit User" if instance else "Add New User"
+        'heading': 'Edit user' if instance else 'Add a user' if user.is_superuser else 'Add a data importer',
+        'subheading': instance.email if instance else (
+            'Choose what they are allowed to do, then the categories they work on.' if user.is_superuser
+            else 'They will enter data for the categories you choose, and report to you.'
+        ),
+        'submit_label': 'Save changes' if instance else 'Add user',
+        'action': request.path,
+        'list_url': reverse('user_management_dashboard'),
     }
+    if in_modal:
+        return render(request, 'data_management/_user_modal_form.html', context, status=422 if form.is_bound else 200)
     return render(request, 'data_management/user_form.html', context)
 
 

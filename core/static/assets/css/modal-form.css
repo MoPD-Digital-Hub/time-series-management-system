@@ -42,7 +42,7 @@ body:has(dialog.mf-dialog[open]) { overflow: hidden; }
 .mf-error { font-size: 0.75rem; font-weight: 600; color: #b42318; }
 [data-pc-theme="dark"] .mf-error, [data-pc-theme="dark"] .mf-req { color: #ff9c8f; }
 
-.mf-field input:not([type="checkbox"]):not([type="file"]), .mf-field select, .mf-field textarea {
+.mf-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .mf-field select, .mf-field textarea {
     width: 100%;
     min-height: 38px;
     padding: 7px 10px;
@@ -60,7 +60,7 @@ body:has(dialog.mf-dialog[open]) { overflow: hidden; }
 .mf-field select { appearance: none; padding-right: 32px; cursor: pointer;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b7e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 10px center; background-size: 16px; }
-.mf-field input:focus, .mf-field select:focus, .mf-field textarea:focus { outline: 2px solid var(--ts-accent); outline-offset: 1px; background-color: var(--ts-surface); }
+.mf-field input:not([type="radio"]):focus, .mf-field select:focus, .mf-field textarea:focus { outline: 2px solid var(--ts-accent); outline-offset: 1px; background-color: var(--ts-surface); }
 .mf-field.has-error input:not([type="checkbox"]), .mf-field.has-error select, .mf-field.has-error textarea, .mf-field.has-error .mf-checks { border-color: #b42318; }
 .mf-field input[type="file"] { font-size: 0.8125rem; color: var(--ts-text); }
 .mf-field input[type="file"]::file-selector-button { margin-right: 10px; padding: 7px 12px; border: 1px solid var(--ts-line); border-radius: 8px; background: var(--ts-surface); font: inherit; font-weight: 600; color: var(--ts-ink); cursor: pointer; }
@@ -137,3 +137,18 @@ a.mf-btn { display: inline-flex; align-items: center; }
 .mf-multi-none { margin: 0; padding: 12px 6px; font-size: 0.8125rem; color: var(--ts-muted); }
 .mf-multi [hidden] { display: none !important; }
 .mf-toast.is-bad { background: #7a1a12; }
+
+/* ---- User form: the role cards, and the fields that depend on the role chosen ---- */
+.um-roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 640px) { .um-roles { grid-template-columns: minmax(0, 1fr); } }
+.um-roles label { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 10px 12px; border: 1px solid var(--ts-line); border-radius: 10px; background: var(--ts-surface); cursor: pointer; }
+.um-roles label:hover { border-color: var(--ts-muted); }
+.um-roles input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--ts-accent); cursor: pointer; }
+.um-roles strong { display: block; font-size: 0.875rem; font-weight: 600; color: var(--ts-ink); }
+.um-roles small { display: block; margin-top: 1px; font-size: 0.75rem; line-height: 1.4; color: var(--ts-muted); }
+.um-roles label:has(input:checked) { border-color: var(--ts-accent); background: var(--ts-accent-ground); }
+.um-roles label:has(input:focus-visible) { outline: 2px solid var(--ts-accent); outline-offset: 2px; }
+.mf-form .um-if-admin, .mf-form:has(.um-roles) .um-if-importer { display: none; }
+.mf-form:has(input[name="role"][value="importer"]:checked) .um-if-importer { display: flex; }
+.mf-form:has(input[name="role"][value="admin"]:checked) .um-if-admin { display: block; }
+.mf-form:has(input[name="role"][value="admin"]:checked) .um-if-scoped { display: none; }
