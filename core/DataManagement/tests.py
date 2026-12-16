@@ -241,3 +241,16 @@ class ManageUsers(Register):
         response = self.add(self.admin, email='MANAGER@example.test', role='manager')
         self.assertEqual(response.status_code, 422)
         self.assertContains(response, 'already uses this email', status_code=422)
+
+
+class ExplorerTopicOrder(Register):
+    def test_regular_topics_come_before_initiatives(self):
+        Topic.objects.create(title_ENG='Green Legacy', title_AMH='Green Legacy', is_initiative=True, rank=1)
+        Topic.objects.create(title_ENG='Social Sectors', title_AMH='Social Sectors', rank=5)
+        Topic.objects.create(title_ENG='Agriculture', title_AMH='Agriculture')          # no rank: after ranked ones
+        self.client.force_login(self.admin)
+        topics = self.client.get(reverse('data_explorer')).context['topics']
+        names = [topic.title_ENG for topic in topics]
+        self.assertEqual(names[-1], 'Green Legacy')
+        self.assertEqual([topic.is_initiative for topic in topics], sorted(topic.is_initiative for topic in topics))
+        self.assertLess(names.index('Social Sectors'), names.index('Agriculture'))
