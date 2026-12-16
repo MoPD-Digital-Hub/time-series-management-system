@@ -19,6 +19,20 @@ from .serializers import *
 
 
 from django.http import JsonResponse
+
+
+def reported_indicator_ids(year):
+    """Indicators with any value (annual, quarterly or monthly) recorded for the given year."""
+    ids = set()
+    if year:
+        for model in (AnnualData, QuarterData, MonthData):
+            ids.update(
+                model.objects.filter(for_datapoint=year, performance__isnull=False, indicator__isnull=False)
+                .values_list('indicator_id', flat=True)
+            )
+    return ids
+
+
 @login_required
 def dashboard_index(request):
     # --- 1. Top Level Metrics ---
@@ -78,13 +92,7 @@ def dashboard_index(request):
 
     # --- 5. This year's reporting, by topic and category ---
     # An indicator counts as reported once it has any value (annual, quarterly or monthly) for the year.
-    reported_ids = set()
-    if current_year:
-        for model in (AnnualData, QuarterData, MonthData):
-            reported_ids.update(
-                model.objects.filter(for_datapoint=current_year, performance__isnull=False, indicator__isnull=False)
-                .values_list('indicator_id', flat=True)
-            )
+    reported_ids = reported_indicator_ids(current_year)
     reporting = []
     topics_qs = Topic.objects.filter(is_initiative=False).prefetch_related(
         Prefetch('categories', queryset=Category.objects.filter(is_deleted=False).prefetch_related('indicators'))
@@ -164,18 +172,35 @@ def data_explorer(request):
 @login_required
 def topics(request):
     user = request.user
-    # Optimization: prefetch categories to avoid N+1 queries in the template
-    base_query = Topic.objects.filter().prefetch_related('categories')
+    query = (request.GET.get('q') or '').strip()
+    cats = Category.objects.filter(is_deleted=False).prefetch_related('indicators')
+    base_query = Topic.objects.all()
 
     if user.is_category_manager or user.is_importer:
         assigned_categories = CategoryAssignment.objects.filter(manager=user).values_list('category', flat=True)
-        topics_list = base_query.filter(categories__in=assigned_categories).distinct()
-    else:
-        topics_list = base_query
+        cats = cats.filter(id__in=assigned_categories)
+        base_query = base_query.filter(categories__in=assigned_categories).distinct()
+
+    total_count = base_query.count()
+    if query:
+        base_query = base_query.filter(Q(title_ENG__icontains=query) | Q(title_AMH__icontains=query))
+    topics_list = list(base_query.prefetch_related(Prefetch('categories', queryset=cats, to_attr='shown_categories')))
+
+    # How much of each topic has been reported for the current year
+    current_year = DataPoint.objects.order_by('-year_EC').first()
+    reported_ids = reported_indicator_ids(current_year)
+    for topic in topics_list:
+        ids = {i.id for cat in topic.shown_categories for i in cat.indicators.all()}
+        topic.indicator_total = len(ids)
+        topic.reported = len(ids & reported_ids)
+        topic.reported_percent = round(topic.reported * 100 / len(ids)) if ids else 0
 
     context = {
         'topics': topics_list,
-        'topic_count': topics_list.count(),
+        'topic_count': len(topics_list),
+        'total_count': total_count,
+        'query': query,
+        'current_year': current_year,
     }
     return render(request, 'data_management/topics.html', context)
 
@@ -183,48 +208,67 @@ def topics(request):
 def categories(request):
     user = request.user
     topic_id = request.GET.get('topic')  # Filter by selected topic
+    query = (request.GET.get('q') or '').strip()
     page_number = request.GET.get('page', 1)  # Current page
 
     # Base topic query
     base_topics_qs = Topic.objects.prefetch_related('categories')
+    categories_qs = Category.objects.filter(is_deleted=False).select_related('topic')
 
     if user.is_category_manager or user.is_importer:
         assigned_category_ids = CategoryAssignment.objects.filter(
             manager=user
         ).values_list('category_id', flat=True)
 
-        # Topics filtered by assigned categories
+        # Topics and categories limited to the ones assigned to this person
         topics_qs = base_topics_qs.filter(
             categories__id__in=assigned_category_ids
         ).distinct()
-
-        # Categories filtered by assigned + optionally topic
-        categories_qs = Category.objects.filter(
-            id__in=assigned_category_ids
-        ).select_related('topic')
-
-        if topic_id:
-            categories_qs = categories_qs.filter(topic_id=topic_id)
-
+        categories_qs = categories_qs.filter(id__in=assigned_category_ids)
     else:
         topics_qs = base_topics_qs
-        categories_qs = Category.objects.select_related('topic')
-        if topic_id:
-            categories_qs = categories_qs.filter(topic_id=topic_id)
+
+    total_count = categories_qs.count()
+    if topic_id:
+        categories_qs = categories_qs.filter(topic_id=topic_id)
+    if query:
+        categories_qs = categories_qs.filter(
+            Q(name_ENG__icontains=query) | Q(name_AMH__icontains=query) | Q(code__icontains=query)
+        )
+    categories_qs = categories_qs.order_by('topic__rank', 'topic__title_ENG', 'rank', 'name_ENG').prefetch_related(
+        'indicators'
+    )
 
     # -----------------------------
     # Pagination
     # -----------------------------
-    paginator = Paginator(categories_qs, 30)  # 20 categories per page
+    paginator = Paginator(categories_qs, 30)
     page_obj = paginator.get_page(page_number)
+
+    # How much of each category has been reported for the current year
+    current_year = DataPoint.objects.order_by('-year_EC').first()
+    reported_ids = reported_indicator_ids(current_year)
+    for cat in page_obj:
+        ids = [i.id for i in cat.indicators.all()]
+        cat.indicator_total = len(ids)
+        cat.reported = sum(1 for i in ids if i in reported_ids)
+        cat.reported_percent = round(cat.reported * 100 / len(ids)) if ids else 0
+
+    # The filters, without the page number, for the pagination links
+    keep = request.GET.copy()
+    keep.pop('page', None)
 
     context = {
         'topics': topics_qs,
         'categories': page_obj,  # pass the paginated page object
         'paginator': paginator,
         'page_obj': page_obj,
-        'category_count': categories_qs.count(),
-        'selected_topic': int(topic_id) if topic_id else None,  # for template
+        'category_count': paginator.count,
+        'total_count': total_count,
+        'selected_topic': int(topic_id) if topic_id and topic_id.isdigit() else None,  # for template
+        'query': query,
+        'filters': keep.urlencode(),
+        'current_year': current_year,
     }
 
     return render(request, 'data_management/categories.html', context)
@@ -274,11 +318,29 @@ def indicators(request):
     if category_id:
         indicators_qs = indicators_qs.filter(for_category__id=category_id)
 
+    total_count = Indicator.objects.filter(for_category__in=base_categories, is_verified=True).distinct().count()
+    query = (request.GET.get('q') or '').strip()
+    if query:
+        indicators_qs = indicators_qs.filter(
+            Q(title_ENG__icontains=query) | Q(title_AMH__icontains=query) | Q(code__icontains=query)
+        )
+    indicators_qs = indicators_qs.select_related('parent').prefetch_related('for_category')
+
     # --------------------------------------------------
     # STEP 5: Pagination
     # --------------------------------------------------
-    paginator = Paginator(indicators_qs, 100)  # 20 indicators per page
+    paginator = Paginator(indicators_qs, 50)
     page_obj = paginator.get_page(page_number)
+
+    # Which of the indicators on this page have a value for the current year
+    current_year = DataPoint.objects.order_by('-year_EC').first()
+    reported_ids = reported_indicator_ids(current_year)
+    for ind in page_obj:
+        ind.is_reported = ind.id in reported_ids
+
+    # The filters, without the page number, for the pagination links
+    keep = request.GET.copy()
+    keep.pop('page', None)
 
     # --------------------------------------------------
     # CONTEXT
@@ -290,10 +352,14 @@ def indicators(request):
         'paginator': paginator,
         'page_obj': page_obj,
 
-        'selected_topic': int(topic_id) if topic_id else None,
-        'selected_category': int(category_id) if category_id else None,
+        'selected_topic': int(topic_id) if topic_id and topic_id.isdigit() else None,
+        'selected_category': int(category_id) if category_id and category_id.isdigit() else None,
 
-        'indicator_count': indicators_qs.count(),
+        'indicator_count': paginator.count,
+        'total_count': total_count,
+        'query': query,
+        'filters': keep.urlencode(),
+        'current_year': current_year,
     }
 
     return render(request, 'data_management/indicators.html', context)

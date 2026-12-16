@@ -1,183 +1,115 @@
 {% load static %}
-{% include 'base/common/head.html' %}
-
-<style>
-    /* Table Styling */
-    .table-container {
-        background: #fff;
-        border-radius: 16px;
-        padding: 1.5rem;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-    }
-    
-    .custom-table {
-        margin-bottom: 0;
-        vertical-align: middle;
-    }
-
-    .custom-table thead th {
-        background: #f8fafc;
-        color: #64748b;
-        font-weight: 700;
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        letter-spacing: 0.5px;
-        border-top: none;
-        padding: 15px;
-    }
-
-    .custom-table tbody td {
-        padding: 18px 15px;
-        color: #1e293b;
-        border-bottom: 1px solid #f1f5f9;
-    }
-
-    /* Category Pill */
-    .topic-badge-sm {
-        background: #eef2ff;
-        color: #4f46e5;
-        font-weight: 600;
-        font-size: 0.75rem;
-        padding: 4px 10px;
-        border-radius: 6px;
-    }
-
-    .row-hover:hover {
-        background-color: #fcfcfd;
-        transition: 0.2s ease;
-    }
-
-    /* Filter Styling */
-    .filter-section {
-        background: #fff;
-        border-radius: 12px;
-        margin-bottom: 2rem;
-        border: 1px solid #e2e8f0;
-    }
-
-    .form-select-custom {
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        padding: 0.5rem 1rem;
-        font-size: 0.9rem;
-    }
-</style>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}">
+</head>
 
 <body>
     {% include 'data_management/common/nav.html' %}
     {% include 'data_management/common/header.html' %}
 
     <div class="pc-container">
-        <div class="pc-content">
-            
-            <div class="d-md-flex align-items-center justify-content-between mb-4">
+        <div class="pc-content ts-page">
+
+            <div class="lp-head">
                 <div>
-                    <h2 class="fw-bold text-dark mb-1">Category Registry</h2>
-                    <p class="text-muted mb-0">Manage and monitor sectors under your jurisdiction.</p>
-                </div>
-                
-                <div class="d-flex gap-3 mt-3 mt-md-0">
-                    <form method="GET" action="" class="d-flex align-items-center gap-2">
-                        <label class="small fw-bold text-muted text-nowrap">Filter by Topic:</label>
-                        <select name="topic" class="form-select form-select-custom" onchange="this.form.submit()">
-                            <option value="">All Strategic Topics</option>
-                            {% for topic in topics %}
-                            <option value="{{ topic.id }}" {% if selected_topic == topic.id %}selected{% endif %}>
-                                {{ topic.title_ENG }}
-                            </option>
-                            {% endfor %}
-                        </select>
-                        {% if selected_topic %}
-                            <a href="?" class="btn btn-link btn-sm text-danger">Clear</a>
-                        {% endif %}
-                    </form>
+                    <h1>Categories</h1>
+                    <p>{{ total_count }} categor{{ total_count|pluralize:"y,ies" }}{% if request.user.is_category_manager or request.user.is_importer %} assigned to you{% endif %}. Each groups the indicators of one sector under a topic.</p>
                 </div>
             </div>
 
-            <div class="table-container">
-                <div class="table-responsive">
-                    <table class="table custom-table">
+            <div class="lp-panel">
+                <form method="get" class="lp-filters" role="search">
+                    <div class="lp-search">
+                        <label class="visually-hidden" for="lp-q">Search categories</label>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                        <input type="search" id="lp-q" name="q" value="{{ query }}" placeholder="Search by name or code" autocomplete="off">
+                    </div>
+                    <label class="visually-hidden" for="lp-topic">Topic</label>
+                    <select id="lp-topic" name="topic" class="lp-select" onchange="this.form.submit()">
+                        <option value="">All topics</option>
+                        {% for topic in topics %}
+                        <option value="{{ topic.id }}" {% if selected_topic == topic.id %}selected{% endif %}>{{ topic.title_ENG }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="lp-btn">Search</button>
+                    {% if selected_topic or query %}<a href="{% url 'data_categories' %}" class="lp-clear">Clear filters</a>{% endif %}
+                    <span class="lp-count">{% if selected_topic or query %}{{ category_count }} of {{ total_count }} shown{% endif %}</span>
+                </form>
+
+                {% if categories %}
+                <div class="lp-table-wrap">
+                    <table class="lp-table">
                         <thead>
                             <tr>
-                                <th>Category Name</th>
-                                <th>Topic Assignment</th>
-                                <th>Indicator Count</th>
+                                <th scope="col">Category</th>
+                                <th scope="col" class="hide-narrow">Topic</th>
+                                <th scope="col" class="num">Indicators</th>
+                                <th scope="col" class="lp-progress-cell hide-narrow">Reported for {% if current_year %}{{ current_year.year_EC }} E.C.{% else %}this year{% endif %}</th>
+                                <th scope="col"><span class="visually-hidden">Open</span></th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for cat in categories %}
-                            <tr class="row-hover">
-                                <td>
-                                    <div class="d-flex align-items-center">
-                                        <div class="bg-primary-subtle text-primary rounded p-2 me-3">
-                                            <i class="fas fa-folder"></i>
-                                        </div>
-                                        <div>
-                                            <span class="fw-bold d-block">{{ cat.name_ENG }}</span>
-                                            <span class="text-muted small">{{ cat.code|default:"No Code" }}</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="topic-badge-sm">
-                                        <i class="fas fa-link me-1"></i> {{ cat.topic.title_ENG }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <span class="badge bg-light text-dark border">{{ cat.indicators.count }} Indicators</span>
-                                </td>
-                                <td class="text-end">
-                                    <div class="btn-group">
-                                        <a href="{% url "data_indicators" %}?category={{ cat.id }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-                                            View Indicators
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% empty %}
                             <tr>
-                                <td colspan="5" class="text-center py-5 text-muted">
-                                    <i class="fas fa-search fa-3x mb-3"></i>
-                                    <p>No categories found matching your current filter.</p>
+                                <td class="lp-main">
+                                    <a href="{% url 'data_indicators' %}?category={{ cat.id }}">{{ cat.name_ENG }}</a>{% if cat.is_reginal %}<span class="lp-tag">Regional</span>{% endif %}
+                                    <span class="lp-sub">{{ cat.code }}{% if cat.name_AMH and cat.name_AMH != cat.name_ENG %} · <span lang="am">{{ cat.name_AMH }}</span>{% endif %}</span>
+                                </td>
+                                <td class="hide-narrow">{{ cat.topic.title_ENG|default:"No topic" }}</td>
+                                <td class="num">{{ cat.indicator_total }}</td>
+                                <td class="lp-progress-cell hide-narrow">
+                                    {% if cat.indicator_total %}
+                                    <div class="lp-progress-row">
+                                        <span class="lp-progress{% if cat.reported == cat.indicator_total %} is-done{% endif %}" aria-hidden="true"><span style="width: {{ cat.reported_percent }}%"></span></span>
+                                        <small>{{ cat.reported }} of {{ cat.indicator_total }}</small>
+                                    </div>
+                                    {% else %}
+                                    <span class="lp-sub">No indicators yet</span>
+                                    {% endif %}
+                                </td>
+                                <td class="num">
+                                    <a href="{% url 'data_indicators' %}?category={{ cat.id }}" class="lp-row-link" aria-label="View the indicators in {{ cat.name_ENG }}">
+                                        View indicators
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                                    </a>
                                 </td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-                <div class="d-flex justify-content-center mt-4">
-                    <nav aria-label="Page navigation">
-                        <ul class="pagination justify-content-center">
-                            {% if page_obj.has_previous %}
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Previous">
-                                &laquo;
-                                </a>
-                            </li>
-                            {% else %}
-                            <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
-                            {% endif %}
 
-                            {% for num in paginator.page_range %}
-                            {% if page_obj.number == num %}
-                                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
-                            {% else %}
-                                <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
-                            {% endif %}
-                            {% endfor %}
+                {% if paginator.num_pages > 1 %}
+                <nav class="lp-pager" aria-label="Pages">
+                    <span>Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ paginator.count }}</span>
+                    <ul class="lp-pages">
+                        <li>{% if page_obj.has_previous %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous page">‹</a>{% else %}<span class="is-off" aria-hidden="true">‹</span>{% endif %}</li>
+                        {% for num in paginator.page_range %}
+                        <li>{% if page_obj.number == num %}<span aria-current="page">{{ num }}</span>{% else %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ num }}">{{ num }}</a>{% endif %}</li>
+                        {% endfor %}
+                        <li>{% if page_obj.has_next %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next page">›</a>{% else %}<span class="is-off" aria-hidden="true">›</span>{% endif %}</li>
+                    </ul>
+                </nav>
+                {% endif %}
 
-                            {% if page_obj.has_next %}
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Next">
-                                &raquo;
-                                </a>
-                            </li>
-                            {% else %}
-                            <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
-                            {% endif %}
-                        </ul>
-                    </nav>
+                {% else %}
+                <div class="lp-empty">
+                    {% if selected_topic or query %}
+                    <strong>No category matches these filters</strong>
+                    <span>Try a different name or code, or another topic.</span>
+                    <a href="{% url 'data_categories' %}" class="lp-btn">Clear filters</a>
+                    {% elif request.user.is_category_manager or request.user.is_importer %}
+                    <strong>No categories are assigned to you yet</strong>
+                    <span>An administrator assigns categories under User Management.</span>
+                    {% else %}
+                    <strong>No categories yet</strong>
+                    <span>Categories are created by an administrator.</span>
+                    {% endif %}
                 </div>
+                {% endif %}
             </div>
 
         </div>
@@ -185,8 +117,5 @@
 
     {% include 'data_management/common/footer.html' %}
     {% include 'data_management/common/js.html' %}
-    
 </body>
 </html>
-
-
