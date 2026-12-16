@@ -128,7 +128,8 @@
     });
 
     // ---------------------------------------------------------------- periods
-    // Each frequency: a key that orders its periods (newest first), and how its column is headed.
+    // Each frequency: a key that orders its periods (oldest first, so a series reads left to right the way
+    // it is charted), and how its column is headed.
     function periodsOf(rows) {
         var seen = {}, list = [];
         rows.forEach(function (r) {
@@ -142,7 +143,7 @@
                 if (!seen[key]) { seen[key] = true; list.push({ key: key, sort: sort, label: label, sub: sub, group: group }); }
             });
         });
-        return list.sort(function (a, b) { return b.sort - a.sort; });
+        return list.sort(function (a, b) { return a.sort - b.sort; });
     }
     function keyOf(p) {
         if (mode === 'annual') return String(p.year_ec);
@@ -202,7 +203,7 @@
             });
         });
         // Periods nobody has reported yet (the months still to come this year, say) are left off both ends,
-        // so the table opens on the newest value rather than on a run of dashes. Gaps in between stay.
+        // so the table neither opens nor ends on a run of dashes. Gaps in between stay.
         var periods = periodsOf(rows);
         var filled = function (p) { return inds.some(function (ind) { return p.key in valuesOf[ind.id]; }); };
         while (periods.length && !filled(periods[0])) periods.shift();
@@ -254,7 +255,7 @@
         view = { inds: inds, periods: periods, matrix: matrix, grouped: grouped };
         exportBtn.disabled = false;
         statusEl.textContent = inds.length + ' indicator' + (inds.length === 1 ? '' : 's') + ', ' +
-            periods.length + ' ' + (periods.length === 1 ? word[0] : word[1]) + ', newest first';
+            periods.length + ' ' + (periods.length === 1 ? word[0] : word[1]) + ', oldest first';
         // The second header row sits under the first, whatever height the first takes.
         var first = table.querySelector('thead tr.ex-years');
         if (first) table.querySelectorAll('thead tr.ex-sub th').forEach(function (th) { th.style.top = first.offsetHeight + 'px'; });
