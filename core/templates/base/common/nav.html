@@ -1,298 +1,168 @@
 {% load static %}
+{# The sidebar of the main data view and of User Management (which includes this file). Styles: static/assets/css/app-shell.css. #}
+{# Icons elsewhere on these pages come from Font Awesome and Bootstrap Icons, loaded here as before. The sidebar draws its own. #}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+<link rel="stylesheet" href="{% static 'assets/css/app-shell.css' %}">
 
-<style>
-        .pc-navbar .pc-link {
-                display: flex;
-                align-items: center;
-                gap: .75rem;
-                padding: .75rem 1rem;
-                transition: all 0.3s ease;
-                border-radius: 8px;
-                margin: 0 0.5rem;
-        }
-
-        .pc-navbar .pc-link:hover {
-                background: rgba(59, 130, 246, 0.1);
-                transform: translateX(4px);
-        }
-
-        .pc-navbar .pc-mtext {
-                display: block;
-                white-space: normal;
-                overflow-wrap: break-word;
-                word-break: break-word;
-                font-weight: 500;
-        }
-
-        .pc-navbar .pc-micon {
-                flex: 0 0 auto;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                width: 36px;
-                height: 36px;
-                background: rgba(59, 130, 246, 0.1);
-                border-radius: 8px;
-                transition: all 0.3s ease;
-        }
-
-        .pc-navbar .pc-link:hover .pc-micon {
-                background: rgba(59, 130, 246, 0.2);
-                transform: scale(1.1);
-        }
-
-        .pc-navbar .pc-badge {
-                margin-left: auto;
-                background: #3b82f6;
-                color: white;
-                padding: 0.25rem 0.5rem;
-                border-radius: 12px;
-                font-size: 0.75rem;
-                font-weight: 600;
-        }
-
-        .pc-submenu {
-                padding-left: 0;
-                margin: 0;
-        }
-
-        .pc-submenu .pc-item {
-                list-style: none;
-        }
-
-        .pc-submenu .pc-link {
-                padding-left: 3.5rem;
-                font-size: 0.875rem;
-        }
-
-        .topic-card .topic-bg {
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                transform: scale(1.5);
-                transition: transform 0.5s ease-out;
-        }
-
-        .topic-card:hover .topic-bg {
-                transform: scale(1);
-        }
-
-        /* Modern user card */
-        .pc-user-card {
-                border-radius: 12px;
-                overflow: hidden;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-        }
-
-        .pc-user-card .card-body {
-                background: linear-gradient(135deg, rgba(59, 130, 246, 0.05) 0%, rgba(147, 197, 253, 0.05) 100%);
-        }
-</style>
-
-<nav class="pc-sidebar">
+<nav class="pc-sidebar ts-nav" aria-label="Main">
         <div class="navbar-wrapper">
-                <div class="m-header flex items-center py-4 px-6 h-header-height"><a href="{% url 'dashboard_index' %}"
-                                class="b-brand flex items-center gap-3">
-                                <img src="{% static 'assets/images/logo-light.png' %}" class="img-fluid logo-lg"
-                                        alt="logo" data-light="{% static 'assets/images/logo-light.png' %}"
-                                        data-dark="{% static 'assets/images/logo-dark.png' %}">
+                <div class="m-header">
+                        <a href="{% if brand_url %}{{ brand_url }}{% else %}{% url 'dashboard_index' %}{% endif %}" class="b-brand ts-brand">
+                                <span class="ts-mark"><img src="{% static 'assets/images/logo-light.png' %}" class="logo-lg" alt="Ministry emblem"
+                                        data-light="{% static 'assets/images/logo-light.png' %}" data-dark="{% static 'assets/images/logo-dark.png' %}"></span>
+                                <span class="ts-brand-name">Time Series<small>{{ area_name|default:"National indicators" }}</small></span>
+                        </a>
                 </div>
-                <div class="navbar-content h-[calc(100vh_-_74px)] py-2.5"
-                        style="display:flex; flex-direction:column; max-height:calc(100vh - 74px);">
-                        <div
-                                class="card pc-user-card mx-[15px] mb-[15px] bg-theme-sidebaruserbg dark:bg-themedark-sidebaruserbg">
-                                <div class="card-body !p-5">
-                                        <div class="flex items-center"><img
-                                                        class="shrink-0 w-[45px] h-[45px] rounded-full"
-                                                        src="{% static 'assets/images/profile-icon.png' %}"
-                                                        alt="user-image">
-                                                <div class="ml-4 mr-2 grow">
-                                                        <h7 class="mb-0"><b>Welcome:</b> {{ user.first_name }}
-                                                                {{user.last_name }}</h7>
-                                                        </small>
-                                                </div>
-                                        </div>
-                                </div>
-                        </div>
-                        <ul class="pc-navbar"
-                                style="overflow:auto; flex:1; -webkit-overflow-scrolling:touch; overscroll-behavior: contain; padding-bottom:8px;">
-                                <li class="pc-item">
-                                        <a href="{% url 'dashboard_index' %}" class="pc-link">
-                                                <span class="pc-micon">
-                                                        <svg class="pc-icon">
-                                                                <use xlink:href="#custom-presentation-chart"></use>
-                                                        </svg>
-                                                </span>
-                                                <span class="pc-mtext">Dashboard</span>
-                                        </a>
+
+                <div class="navbar-content">
+                        <ul class="pc-navbar">
+                                <li class="pc-item pc-caption">Platform</li>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'dashboard_index' %}active{% endif %}">
+                                    <a href="{% url 'dashboard_index' %}" class="pc-link"{% if request.resolver_match.url_name == 'dashboard_index' %} aria-current="page"{% endif %} title="Dashboard">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+                                        <span class="pc-mtext">Dashboard</span>
+                                    </a>
                                 </li>
-                                <li class="pc-item">
-                                        <a href="{% url 'data_explorer' %}" class="pc-link">
-                                                <span class="pc-micon">
-                                                        <svg class="pc-icon">
-                                                                <use xlink:href="#custom-data"></use>
-                                                        </svg>
-                                                </span>
-                                                <span class="pc-mtext">Data-Explorer</span>
-                                        </a>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'data_explorer' %}active{% endif %}">
+                                    <a href="{% url 'data_explorer' %}" class="pc-link"{% if request.resolver_match.url_name == 'data_explorer' %} aria-current="page"{% endif %} title="Data Explorer">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8.5 12.5v-2M11 12.5v-4M13.5 12.5v-3"/></svg></span>
+                                        <span class="pc-mtext">Data Explorer</span>
+                                    </a>
                                 </li>
-                                <li class="pc-item pc-hasmenu">
-                                        <a href="#" class="pc-link">
-                                                <span class="pc-micon">
-                                                        <i class="fas fa-users"></i>
-                                                </span>
-                                                <span class="pc-mtext">User Management</span>
-                                                <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
-                                        </a>
-                                        <ul class="pc-submenu">
-                                                <li class="pc-item">
-                                                        <a href="{% url 'user_management_dashboard' %}" class="pc-link">
-                                                                Dashboard
-                                                        </a>
-                                                </li>
-                                                {% if user.is_staff %}
-                                                <li class="pc-item">
-                                                        <a href="{% url 'users_list' %}" class="pc-link">
-                                                                Manage Users
-                                                        </a>
-                                                </li>
-                                                <li class="pc-item">
-                                                        <a href="{% url 'category_assignments' %}" class="pc-link">
-                                                                Category Assignments
-                                                        </a>
-                                                </li>
-                                                {% endif %}
-                                                {% if user.is_category_manager %}
-                                                <li class="pc-item">
-                                                        <a href="{% url 'users_list' %}" class="pc-link">
-                                                                Manage Users
-                                                        </a>
-                                                </li>
-                                                <li class="pc-item">
-                                                        <a href="{% url 'review_table_data' %}" class="pc-link">
-                                                                Review Table
-                                                        </a>
-                                                </li>
-                                                <li class="pc-item">
-                                                        <a href="{% url 'submissions_list' %}?type=indicator&status=pending" class="pc-link">
-                                                                Review Indicators
-                                                        </a>
-                                                </li>
-                                                <li class="pc-item">
-                                                        <a href="{% url 'submissions_list' %}?type=data&status=pending" class="pc-link">
-                                                                Review Data
-                                                        </a>
-                                                </li>
-                                                {% endif %}
-                                                {% if user.is_importer %}
-                                                <li class="pc-item">
-                                                        <a href="{% url 'add_indicator' %}" class="pc-link">
-                                                                Add Indicators
-                                                        </a>
-                                                </li>
-                                                <li class="pc-item">
-                                                        <a href="{% url 'data_table_explorer' %}" class="pc-link">
-                                                                Data Table
-                                                        </a>
-                                                </li>
-                                                <li class="pc-item">
-                                                        <a href="{% url 'importer_dashboard' %}" class="pc-link">
-                                                                Add Data Submission
-                                                        </a>
-                                                </li>
-                                                {% endif %}
-                                        </ul>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'documents_list' %}active{% endif %}">
+                                    <a href="{% url 'documents_list' %}" class="pc-link"{% if request.resolver_match.url_name == 'documents_list' %} aria-current="page"{% endif %} title="Documents">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v12.5a1.5 1.5 0 0 1-1.5 1.500h-10.500A1.5 1.5 0 0 1 4.5 19.500v-15A1.5 1.5 0 0 1 6 3z"/><path d="M14 3v4h4M8 12h8M8 16h5"/></svg></span>
+                                        <span class="pc-mtext">Documents</span>
+                                    </a>
                                 </li>
-                                <li class="pc-item">
-                                        <a href="{% url 'documents_list' %}" class="pc-link">
-                                                <span class="pc-micon">
-                                                        <i class="fas fa-file-alt"></i>
-                                                </span>
-                                                <span class="pc-mtext">Documents</span>
-                                        </a>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'admas-ai' %}active{% endif %}">
+                                    <a href="{% url 'admas-ai' %}" class="pc-link"{% if request.resolver_match.url_name == 'admas-ai' %} aria-current="page"{% endif %} title="Admas AI">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span>
+                                        <span class="pc-mtext">Admas AI</span>
+                                    </a>
                                 </li>
-                                <li class="pc-item">
-                                        <a href="{% url 'admas-ai' %}" class="pc-link">
-                                                <span class="pc-micon">
-                                                        <i class="bi bi-robot"></i>
-                                                </span>
-                                                <span class="pc-mtext">Admas AI</span>
-                                        </a>
+                                <li class="pc-item pc-caption">User Management</li>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'user_management_dashboard' %}active{% endif %}">
+                                    <a href="{% url 'user_management_dashboard' %}" class="pc-link"{% if request.resolver_match.url_name == 'user_management_dashboard' %} aria-current="page"{% endif %} title="Dashboard">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+                                        <span class="pc-mtext">Dashboard</span>
+                                    </a>
                                 </li>
-                                <li class="pc-item pc-caption">
-                                        <label>List of Topics</label>
+                                {% if user.is_staff or user.is_category_manager %}
+                                <li class="pc-item {% if request.resolver_match.url_name == 'users_list' %}active{% endif %}">
+                                    <a href="{% url 'users_list' %}" class="pc-link"{% if request.resolver_match.url_name == 'users_list' %} aria-current="page"{% endif %} title="Manage Users">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.8 2.5 3 5.2"/></svg></span>
+                                        <span class="pc-mtext">Manage Users</span>
+                                    </a>
                                 </li>
+                                {% endif %}
+                                {% if user.is_staff %}
+                                <li class="pc-item {% if request.resolver_match.url_name == 'category_assignments' %}active{% endif %}">
+                                    <a href="{% url 'category_assignments' %}" class="pc-link"{% if request.resolver_match.url_name == 'category_assignments' %} aria-current="page"{% endif %} title="Category Assignments">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.500"/><path d="M2 20c.500-3.500 2.800-5.500 6-5.500 1.300 0 2.400.300 3.300.900"/><path d="m14.500 17.500 2 2 4-4.500"/></svg></span>
+                                        <span class="pc-mtext">Category Assignments</span>
+                                    </a>
+                                </li>
+                                {% endif %}
+                                {% if user.is_category_manager %}
+                                <li class="pc-item {% if request.resolver_match.url_name == 'review_table_data' %}active{% endif %}">
+                                    <a href="{% url 'review_table_data' %}" class="pc-link"{% if request.resolver_match.url_name == 'review_table_data' %} aria-current="page"{% endif %} title="Review Table">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M13.5 15h4"/></svg></span>
+                                        <span class="pc-mtext">Review Table</span>
+                                    </a>
+                                </li>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'submissions_list' and request.GET.type == 'indicator' %}active{% endif %}">
+                                    <a href="{% url 'submissions_list' %}?type=indicator&status=pending" class="pc-link"{% if request.resolver_match.url_name == 'submissions_list' and request.GET.type == 'indicator' %} aria-current="page"{% endif %} title="Review Indicators">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h6"/><path d="m15 17 2 2 4-4.500"/></svg></span>
+                                        <span class="pc-mtext">Review Indicators</span>
+                                    </a>
+                                </li>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'submissions_list' and request.GET.type == 'data' %}active{% endif %}">
+                                    <a href="{% url 'submissions_list' %}?type=data&status=pending" class="pc-link"{% if request.resolver_match.url_name == 'submissions_list' and request.GET.type == 'data' %} aria-current="page"{% endif %} title="Review Data">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.5 3 8 7.5 9.5 4.5-1.5 7.5-5 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></span>
+                                        <span class="pc-mtext">Review Data</span>
+                                    </a>
+                                </li>
+                                {% endif %}
+                                {% if user.is_importer %}
+                                <li class="pc-item {% if request.resolver_match.url_name == 'add_indicator' %}active{% endif %}">
+                                    <a href="{% url 'add_indicator' %}" class="pc-link"{% if request.resolver_match.url_name == 'add_indicator' %} aria-current="page"{% endif %} title="Add Indicators">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.500"/><path d="M12 8v8M8 12h8"/></svg></span>
+                                        <span class="pc-mtext">Add Indicators</span>
+                                    </a>
+                                </li>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'data_table_explorer' %}active{% endif %}">
+                                    <a href="{% url 'data_table_explorer' %}" class="pc-link"{% if request.resolver_match.url_name == 'data_table_explorer' %} aria-current="page"{% endif %} title="Data Table">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M13.5 15h4"/></svg></span>
+                                        <span class="pc-mtext">Data Table</span>
+                                    </a>
+                                </li>
+                                <li class="pc-item {% if request.resolver_match.url_name == 'importer_dashboard' %}active{% endif %}">
+                                    <a href="{% url 'importer_dashboard' %}" class="pc-link"{% if request.resolver_match.url_name == 'importer_dashboard' %} aria-current="page"{% endif %} title="Add Data Submission">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 15v3.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V15"/></svg></span>
+                                        <span class="pc-mtext">Add Data Submission</span>
+                                    </a>
+                                </li>
+                                {% endif %}
+                                {% if topics %}
+                                <li class="pc-item pc-caption ts-rail-hide">Topics</li>
                                 {% for topic in topics %}
                                     {% if user.is_superuser %}
-                                        {% with assigned_categories=topic.categories.all %}
+                                            {% with assigned_categories=topic.categories.all %}
                                             {% if assigned_categories|length > 0 %}
-                                            <li class="pc-item pc-hasmenu">
+                                            <li class="pc-item pc-hasmenu ts-rail-hide">
                                                     <a href="#" class="pc-link">
-                                                            <span class="pc-micon">
-                                                                    <i class="fas fa-layer-group"></i>
-                                                            </span>
-
+                                                            <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg></span>
                                                             <span class="pc-mtext">{{ topic.title_ENG }}</span>
-
-                                                            {% if assigned_categories|length > 0 %}
-                                                            <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
-                                                            {% endif %}
-
                                                             <span class="pc-badge">{{ assigned_categories|length }}</span>
+                                                            <span class="pc-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
                                                     </a>
-
-                                                    {% if assigned_categories|length > 0 %}
                                                     <ul class="pc-submenu">
                                                             {% for cat in assigned_categories %}
-                                                            <li class="pc-item">
-                                                                    <a href="{% url 'data_view' cat.name_ENG %}" class="pc-link">
-                                                                            {{ cat.name_ENG }}
-                                                                    </a>
+                                                            <li class="pc-item {% if request.resolver_match.url_name == 'data_view' and request.resolver_match.kwargs.cat_title == cat.name_ENG %}active{% endif %}">
+                                                                    <a href="{% url 'data_view' cat.name_ENG %}" class="pc-link">{{ cat.name_ENG }}</a>
                                                             </li>
                                                             {% endfor %}
                                                     </ul>
-                                                    {% endif %}
                                             </li>
                                             {% endif %}
-                                        {% endwith %}
-                                    {% else %}
-                                        {% if topic.prefetched_categories %}
-                                            {% with assigned_categories=topic.prefetched_categories %}
-                                                {% if assigned_categories|length > 0 %}
-                                                <li class="pc-item pc-hasmenu">
-                                                        <a href="#" class="pc-link">
-                                                                <span class="pc-micon">
-                                                                        <i class="fas fa-layer-group"></i>
-                                                                </span>
-
-                                                                <span class="pc-mtext">{{ topic.title_ENG }}</span>
-
-                                                                {% if assigned_categories|length > 0 %}
-                                                                <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
-                                                                {% endif %}
-
-                                                                <span class="pc-badge">{{ assigned_categories|length }}</span>
-                                                        </a>
-
-                                                        {% if assigned_categories|length > 0 %}
-                                                        <ul class="pc-submenu">
-                                                                {% for cat in assigned_categories %}
-                                                                <li class="pc-item">
-                                                                        <a href="{% url 'data_view' cat.name_ENG %}" class="pc-link">
-                                                                                {{ cat.name_ENG }}
-                                                                        </a>
-                                                                </li>
-                                                                {% endfor %}
-                                                        </ul>
-                                                        {% endif %}
-                                                </li>
-                                                {% endif %}
                                             {% endwith %}
-                                        {% endif %}
+                                    {% elif topic.prefetched_categories %}
+                                            {% with assigned_categories=topic.prefetched_categories %}
+                                            {% if assigned_categories|length > 0 %}
+                                            <li class="pc-item pc-hasmenu ts-rail-hide">
+                                                    <a href="#" class="pc-link">
+                                                            <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg></span>
+                                                            <span class="pc-mtext">{{ topic.title_ENG }}</span>
+                                                            <span class="pc-badge">{{ assigned_categories|length }}</span>
+                                                            <span class="pc-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+                                                    </a>
+                                                    <ul class="pc-submenu">
+                                                            {% for cat in assigned_categories %}
+                                                            <li class="pc-item {% if request.resolver_match.url_name == 'data_view' and request.resolver_match.kwargs.cat_title == cat.name_ENG %}active{% endif %}">
+                                                                    <a href="{% url 'data_view' cat.name_ENG %}" class="pc-link">{{ cat.name_ENG }}</a>
+                                                            </li>
+                                                            {% endfor %}
+                                                    </ul>
+                                            </li>
+                                            {% endif %}
+                                            {% endwith %}
                                     {% endif %}
                                 {% endfor %}
+                                {% endif %}
                         </ul>
                 </div>
+
+                <div class="ts-account">
+                        <span class="ts-avatar" aria-hidden="true">{{ user.first_name|default:user.email|slice:":1" }}{{ user.last_name|slice:":1" }}</span>
+                        <span class="ts-account-text">
+                                <span class="ts-account-name">{{ user.get_full_name|default:user.email }}</span>
+                                <span class="ts-account-role">{% if user.is_superuser %}Administrator{% elif user.is_category_manager %}Category Manager{% elif user.is_importer %}Data Importer{% elif user.is_project_manager %}Project Manager{% else %}Member{% endif %}</span>
+                        </span>
+                        <a href="{% url 'user_management_logout' %}" class="ts-signout" title="Sign out" aria-label="Sign out">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h9"/></svg>
+                        </a>
+                </div>
         </div>
-</nav><!-- [ Sidebar Menu ] end -->
+</nav>

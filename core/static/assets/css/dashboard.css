@@ -1,0 +1,144 @@
+/* The Data Management overview (templates/data_management/dashboard.html).
+   It answers two questions for the people who keep the record: what has been reported this year, and what
+   is waiting on someone. Colours come from app-shell.css (.ts-page). No chart library: the one chart is
+   twelve bars drawn in CSS, so the page costs nothing extra on a slow connection. */
+.ts-page { color: var(--ts-text); font-variant-numeric: tabular-nums; }
+.ts-page ::selection { background: var(--ts-accent-ground); color: var(--ts-ink); }
+.ts-page a:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 2px; border-radius: 4px; }
+
+.ov-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 8px 0 24px;
+}
+.ov-head h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ts-ink);
+}
+.ov-head p { margin: 6px 0 0; font-size: 0.9375rem; color: var(--ts-muted); }
+.ov-head p strong { font-weight: 600; color: var(--ts-ink); }
+.ov-actions { display: flex; gap: 8px; }
+.ov-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 8px 14px;
+    border: 1px solid var(--ts-line);
+    border-radius: 8px;
+    background: var(--ts-surface);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ts-ink);
+    text-decoration: none;
+    transition: background-color 0.12s ease-out, border-color 0.12s ease-out;
+}
+.ov-btn:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.ov-btn.is-primary { border-color: var(--ts-accent); background: var(--ts-accent); color: #fff; }
+[data-pc-theme="dark"] .ov-btn.is-primary { color: #0f1722; }
+.ov-btn.is-primary:hover { filter: brightness(0.93); }
+.ov-btn svg, .ov-panel-head a svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- The record at a glance: one band, not a row of cards ---- */
+.ov-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    margin: 0 0 24px;
+    border: 1px solid var(--ts-line);
+    border-radius: 12px;
+    background: var(--ts-surface);
+    overflow: hidden;
+}
+.ov-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 16px 20px;
+    box-shadow: -1px 0 0 var(--ts-line), 0 -1px 0 var(--ts-line);   /* dividers that survive wrapping */
+    color: inherit;
+    text-decoration: none;
+}
+a.ov-fact:hover { background: var(--ts-ground); }
+.ov-fact dt { order: 2; font-size: 0.8125rem; font-weight: 500; color: var(--ts-muted); }
+.ov-fact dd { order: 1; margin: 0; font-size: 1.5rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; color: var(--ts-ink); }
+.ov-fact dd small { font-size: 0.875rem; font-weight: 500; letter-spacing: 0; color: var(--ts-muted); }
+.ov-fact .ov-note { order: 3; font-size: 0.75rem; color: var(--ts-muted); }
+.ov-fact.needs-work dd { color: #b45309; }
+[data-pc-theme="dark"] .ov-fact.needs-work dd { color: #f5b55c; }
+
+/* ---- Panels ---- */
+.ov-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ov-stack { display: grid; gap: 24px; }
+@media (max-width: 1180px) { .ov-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.ov-panel { border: 1px solid var(--ts-line); border-radius: 12px; background: var(--ts-surface); }
+.ov-panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px 0;
+}
+.ov-panel-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--ts-ink); }
+.ov-panel-head p { margin: 2px 0 0; font-size: 0.8125rem; color: var(--ts-muted); }
+.ov-panel-head a { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 0.8125rem; font-weight: 600; color: var(--ts-accent); text-decoration: none; }
+.ov-panel-head a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ov-empty { margin: 0; padding: 20px; font-size: 0.875rem; color: var(--ts-muted); }
+
+/* ---- Reporting by category ---- */
+.ov-table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 0.875rem; }
+.ov-table th, .ov-table td { padding: 10px 20px; text-align: left; vertical-align: middle; }
+.ov-table thead th { padding-top: 6px; padding-bottom: 8px; font-size: 0.75rem; font-weight: 600; color: var(--ts-muted); border-bottom: 1px solid var(--ts-line); }
+.ov-table tbody th[scope="rowgroup"] {
+    padding-top: 16px;
+    padding-bottom: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ts-muted);
+}
+.ov-table tbody tr + tr td { border-top: 1px solid var(--ts-line); }
+.ov-table tbody tr:last-child td { padding-bottom: 14px; }
+.ov-table .num { text-align: right; white-space: nowrap; }
+.ov-table td a { font-weight: 600; color: var(--ts-ink); text-decoration: none; }
+.ov-table td a:hover { color: var(--ts-accent); text-decoration: underline; text-underline-offset: 3px; }
+.ov-table .ov-sub { display: block; font-size: 0.75rem; font-weight: 400; color: var(--ts-muted); }
+.ov-table .ov-progress-cell { width: 34%; min-width: 120px; }
+.ov-progress { display: block; height: 8px; border-radius: 4px; background: var(--ts-hover); overflow: hidden; }
+.ov-progress > span { display: block; height: 100%; border-radius: 4px; background: var(--ts-accent); }
+.ov-progress.is-done > span { background: #15803d; }
+[data-pc-theme="dark"] .ov-progress.is-done > span { background: #4ade80; }
+.ov-status { font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.ov-status.ok { color: #15803d; }
+.ov-status.wait { color: #b45309; }
+[data-pc-theme="dark"] .ov-status.ok { color: #4ade80; }
+[data-pc-theme="dark"] .ov-status.wait { color: #f5b55c; }
+@media (max-width: 640px) {
+    .ov-table th, .ov-table td { padding-left: 14px; padding-right: 14px; }
+    .ov-table .ov-progress-cell { display: none; }
+    .ov-table .hide-narrow { display: none; }
+}
+
+/* ---- Values entered by month: twelve CSS bars ---- */
+.ov-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 168px; margin: 0; padding: 16px 20px 0; list-style: none; }
+.ov-months li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
+.ov-months .n { font-size: 0.6875rem; font-weight: 600; color: var(--ts-text); }
+.ov-months .bar { width: 100%; max-width: 28px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--ts-accent); }
+.ov-months li.is-empty .bar { background: var(--ts-line); }
+.ov-months li.is-empty .n { color: var(--ts-muted); }
+.ov-month-names { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 6px 20px 18px; list-style: none; border-top: 1px solid var(--ts-line); }
+.ov-month-names li { overflow: hidden; font-size: 0.6875rem; text-align: center; color: var(--ts-muted); }
+
+/* ---- Records held ---- */
+.ov-records { margin: 0; padding: 10px 20px 16px; }
+.ov-records div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 0.875rem; }
+.ov-records div + div { border-top: 1px solid var(--ts-line); }
+.ov-records dt { font-weight: 500; color: var(--ts-text); }
+.ov-records dd { margin: 0; font-weight: 600; color: var(--ts-ink); }
+.ov-records .total dt, .ov-records .total dd { font-weight: 700; color: var(--ts-ink); }

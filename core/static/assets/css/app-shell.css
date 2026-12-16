@@ -1,0 +1,428 @@
+/* The Data Management frame: the sidebar (templates/data_management/common/nav.html) and the header bar
+   (templates/data_management/common/header.html), drawn from one set of colours so they read as one piece.
+   Compact rows for people who use it all day, on modest screens and slow networks: no web requests of its
+   own (icons are inline SVG), nothing animated but colour. Scoped to .ts-nav and .ts-header so the other
+   areas keep their own look until they move to this one. */
+.ts-nav, .ts-header, .ts-page {
+    --ts-ground: #f6f8fb;
+    --ts-surface: #ffffff;
+    --ts-line: #e3e8ef;
+    --ts-ink: #17212f;
+    --ts-text: #3d4a5c;
+    --ts-muted: #5d6b7e;
+    --ts-hover: #e9eef5;
+    --ts-accent: #1d4ed8;
+    --ts-accent-ground: #dfe9fd;
+    --ts-avatar: #17212f;
+    --ts-avatar-ink: #ffffff;
+}
+[data-pc-theme="dark"] .ts-nav, [data-pc-theme="dark"] .ts-header, [data-pc-theme="dark"] .ts-page {
+    --ts-ground: #141b24;
+    --ts-surface: #1a222d;
+    --ts-line: #2b3644;
+    --ts-ink: #eef2f7;
+    --ts-text: #c3ccd8;
+    --ts-muted: #9aa6b6;
+    --ts-hover: #232d3a;
+    --ts-accent: #9dbcff;
+    --ts-accent-ground: #22335a;
+    --ts-avatar: #dfe6ef;
+    --ts-avatar-ink: #141b24;
+}
+.pc-sidebar.ts-nav {
+    background: var(--ts-ground);
+    border-right: 1px solid var(--ts-line);
+    box-shadow: none;
+}
+.pc-sidebar.ts-nav .navbar-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+}
+.ts-nav ::selection, .ts-header ::selection { background: var(--ts-accent-ground); color: var(--ts-ink); }
+
+/* ---- Collapsed: a rail of icons, not an empty edge ----
+   The header's panel button adds .pc-sidebar-hide. The theme would shrink the sidebar to nothing, which
+   leaves no way to move between pages without opening it again; here it keeps a 72px rail with every
+   page's icon (its name shows on hover). Desktop only: on small screens the sidebar is a slide-out. */
+@media (min-width: 1025px) {
+    .pc-sidebar.ts-nav.pc-sidebar-hide,
+    .pc-sidebar.ts-nav.pc-sidebar-hide .navbar-wrapper { width: 72px; }
+    .pc-sidebar.ts-nav.pc-sidebar-hide ~ .pc-header { left: 72px; }
+    .pc-sidebar.ts-nav.pc-sidebar-hide ~ .pc-container,
+    .pc-sidebar.ts-nav.pc-sidebar-hide ~ .pc-footer { margin-left: 72px; }
+
+    .ts-nav.pc-sidebar-hide .m-header { justify-content: center; padding: 0; }
+    .ts-nav.pc-sidebar-hide .ts-brand-name,
+    .ts-nav.pc-sidebar-hide .pc-mtext,
+    .ts-nav.pc-sidebar-hide .pc-badge,
+    .ts-nav.pc-sidebar-hide .pc-arrow,
+    .ts-nav.pc-sidebar-hide .ts-account-text,
+    .ts-nav.pc-sidebar-hide .ts-signout,
+    .ts-nav.pc-sidebar-hide .ts-rail-hide { display: none !important; }
+
+    .pc-sidebar.ts-nav.pc-sidebar-hide .pc-navbar { padding: 0 16px; }
+    /* Section names become a hairline between groups. */
+    .pc-sidebar.ts-nav.pc-sidebar-hide .pc-navbar .pc-caption {
+        height: 1px;
+        margin: 10px 4px;
+        padding: 0;
+        overflow: hidden;
+        background: var(--ts-line);
+        font-size: 0;
+    }
+    .pc-sidebar.ts-nav.pc-sidebar-hide .pc-navbar .pc-caption:first-child { display: none; }
+    .pc-sidebar.ts-nav.pc-sidebar-hide .pc-navbar .pc-link {
+        justify-content: center;
+        width: 40px;
+        min-height: 40px;
+        margin-bottom: 4px;
+        padding: 0;
+    }
+    .ts-nav.pc-sidebar-hide .ts-account { justify-content: center; padding: 0; }
+}
+
+/* ---- Brand ---- */
+.pc-sidebar.ts-nav .m-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 74px;            /* lines up with the page header beside it */
+    padding: 0 16px;
+    border-bottom: 1px solid var(--ts-line);
+}
+.ts-nav .ts-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    border-radius: 8px;
+    text-decoration: none;
+}
+/* The logo file is the full lockup (emblem and the ministry's name in two scripts), far too wide to read at
+   this size. The window shows the emblem alone, enlarged; the product name beside it is set as text. */
+.ts-nav .ts-mark { position: relative; flex: none; width: 58px; height: 36px; overflow: hidden; }
+.ts-nav .ts-mark img { position: absolute; left: -9px; top: -11px; height: 58px; width: auto; max-width: none; }
+.ts-nav .ts-brand-name {
+    padding-left: 12px;
+    border-left: 1px solid var(--ts-line);
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    font-weight: 600;
+    color: var(--ts-ink);
+    letter-spacing: -0.005em;
+}
+.ts-nav .ts-brand-name small {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ts-muted);
+}
+
+/* ---- Scrolling list ---- */
+.pc-sidebar.ts-nav .navbar-content {
+    /* An explicit height, not a flex share: the scroll script measures this box, and the theme's own rules
+       for it are !important. 74px brand row above, 60px account row below. */
+    flex: none;
+    height: calc(100vh - 134px) !important;
+    height: calc(100dvh - 134px) !important;
+    max-height: none;
+    padding: 8px 0 16px;
+    scrollbar-width: none !important;   /* SimpleBar draws the only scrollbar */
+}
+.pc-sidebar.ts-nav .pc-navbar { margin: 0; padding: 0 12px; list-style: none; }
+
+.pc-sidebar.ts-nav .pc-navbar .pc-caption {
+    margin: 0;
+    padding: 20px 10px 6px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ts-muted);
+}
+.pc-sidebar.ts-nav .pc-navbar .pc-caption:first-child { padding-top: 10px; }
+
+.pc-sidebar.ts-nav .pc-navbar .pc-item { margin: 0; }
+.pc-sidebar.ts-nav .pc-navbar .pc-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    margin: 0 0 2px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    font-weight: 500;
+    color: var(--ts-text);
+    text-decoration: none !important;
+    box-shadow: none;
+    transition: background-color 0.12s ease-out, color 0.12s ease-out;
+}
+.pc-sidebar.ts-nav .pc-navbar .pc-mtext { font: inherit; color: inherit; transition: none; }
+.pc-sidebar.ts-nav .pc-navbar .pc-micon {
+    flex: none;
+    display: inline-flex;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    color: var(--ts-muted);
+    transform: none;
+    transition: color 0.12s ease-out;
+}
+.ts-nav .pc-micon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pc-sidebar.ts-nav .pc-navbar .pc-link:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.pc-sidebar.ts-nav .pc-navbar .pc-link:hover .pc-micon { color: var(--ts-ink); }
+
+.pc-sidebar.ts-nav .pc-navbar .pc-item.active > .pc-link {
+    background: var(--ts-accent-ground);
+    color: var(--ts-accent);
+    font-weight: 600;
+    box-shadow: none;
+}
+.pc-sidebar.ts-nav .pc-navbar .pc-item.active > .pc-link .pc-micon { color: var(--ts-accent); transform: none; }
+
+.ts-nav a:focus-visible, .ts-header a:focus-visible, .ts-header button:focus-visible {
+    outline: 2px solid var(--ts-accent);
+    outline-offset: 2px;
+}
+
+/* ---- Groups that open (topics and their categories) ---- */
+.pc-sidebar.ts-nav .pc-navbar .pc-link .pc-badge {
+    float: none;
+    flex: none;
+    margin: 0 0 0 auto;
+    padding: 0 6px;
+    min-width: 20px;
+    border-radius: 10px;
+    background: var(--ts-hover);
+    font-size: 0.6875rem;
+    line-height: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--ts-muted);
+}
+.pc-sidebar.ts-nav .pc-navbar .pc-link .pc-arrow {
+    float: none;
+    flex: none;
+    display: inline-flex;
+    margin: 0;
+    line-height: 1;
+    color: var(--ts-muted);
+    transition: transform 0.15s ease-out;
+}
+.pc-sidebar.ts-nav .pc-navbar .pc-link .pc-arrow::after { content: none; }
+.pc-sidebar.ts-nav .pc-navbar .pc-link .pc-arrow > svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.pc-sidebar.ts-nav .pc-navbar .pc-hasmenu > .pc-link > .pc-mtext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-sidebar.ts-nav .pc-navbar .pc-hasmenu.pc-trigger > .pc-link { color: var(--ts-ink); }
+.pc-sidebar.ts-nav .pc-navbar .pc-hasmenu.pc-trigger > .pc-link > .pc-arrow { transform: rotate(90deg); }
+/* An open group that holds the current page stays plain: the page inside it carries the highlight. */
+.pc-sidebar.ts-nav .pc-navbar .pc-hasmenu.active > .pc-link { background: transparent; color: var(--ts-ink); font-weight: 600; }
+.pc-sidebar.ts-nav .pc-navbar .pc-hasmenu.active > .pc-link:hover { background: var(--ts-hover); }
+.pc-sidebar.ts-nav .pc-navbar .pc-hasmenu.active > .pc-link .pc-micon { color: var(--ts-muted); }
+
+.pc-sidebar.ts-nav .pc-navbar .pc-submenu {
+    margin: 0 0 4px 18px;      /* the rule sits under the group's icon */
+    padding: 0 0 0 10px;
+    border-left: 1px solid var(--ts-line);
+    list-style: none;
+}
+.pc-sidebar.ts-nav .pc-navbar .pc-submenu .pc-link {
+    min-height: 32px;
+    padding: 6px 10px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+.pc-sidebar.ts-nav .pc-navbar .pc-submenu .pc-link::after { content: none; }
+.pc-sidebar.ts-nav .pc-navbar .pc-submenu .pc-item.active > .pc-link { font-weight: 600; }
+
+/* ---- Account ---- */
+.ts-nav .ts-account {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 60px;
+    padding: 0 16px;
+    border-top: 1px solid var(--ts-line);
+}
+.ts-nav .ts-avatar, .ts-header .ts-avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--ts-avatar);
+    color: var(--ts-avatar-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+.ts-nav .ts-account-text { flex: 1; min-width: 0; line-height: 1.25; }
+.ts-nav .ts-account-name {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ts-ink);
+}
+.ts-nav .ts-account-role { display: block; font-size: 0.75rem; color: var(--ts-muted); }
+.ts-nav .ts-signout {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    color: var(--ts-muted);
+    transition: background-color 0.12s ease-out, color 0.12s ease-out;
+}
+.ts-nav .ts-signout:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.ts-nav .ts-signout svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- Scrollbar (SimpleBar draws it) ---- */
+.ts-nav .simplebar-scrollbar::before { background: #9aa6b6; }
+
+/* ---- Header bar ---- */
+.pc-header.ts-header {
+    background: var(--ts-surface);
+    border-bottom: 1px solid var(--ts-line);
+    box-shadow: none;
+    backdrop-filter: none;
+    color: var(--ts-text);
+}
+.pc-header.ts-header .header-wrapper {
+    flex: 1 1 auto;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 74px;
+    padding: 0 24px 0 16px;
+}
+.ts-header .ts-bar-btn {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ts-muted);
+    cursor: pointer;
+    transition: background-color 0.12s ease-out, color 0.12s ease-out;
+}
+.ts-header .ts-bar-btn:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.ts-header .ts-bar-btn svg, .ts-header .ts-menu svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.ts-header .ts-only-wide { display: none; }
+@media (min-width: 1025px) {
+    .ts-header .ts-only-wide { display: grid; }
+    .ts-header .ts-only-narrow { display: none; }
+}
+/* The theme button shows where a click leads: the moon in light, the sun in dark. */
+.ts-header .ts-sun { display: none; }
+[data-pc-theme="dark"] .ts-header .ts-sun { display: block; }
+[data-pc-theme="dark"] .ts-header .ts-moon { display: none; }
+
+.ts-header .ts-crumbs {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0 0 0 4px;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+.ts-header .ts-crumbs a { color: var(--ts-muted); text-decoration: none; border-radius: 4px; }
+.ts-header .ts-crumbs a:hover { color: var(--ts-ink); text-decoration: underline; text-underline-offset: 3px; }
+.ts-header .ts-crumbs li + li::before { content: "/"; margin-right: 8px; color: var(--ts-muted); opacity: 0.6; }
+/* A page the header has no name for shows the area alone. */
+.ts-header .ts-crumbs li:empty { display: none; }
+.ts-header .ts-crumbs [aria-current] { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ts-ink); }
+@media (max-width: 480px) {
+    .ts-header .ts-crumbs li:first-child { display: none; }
+    .ts-header .ts-crumbs li + li::before { content: none; }
+}
+
+.ts-header .ts-account-menu { position: relative; flex: none; margin-left: 4px; }
+.ts-header .ts-avatar-btn {
+    display: block;
+    text-decoration: none !important;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+}
+.ts-header .ts-avatar-btn::after { content: none; }      /* no dropdown caret */
+.ts-header .ts-avatar-btn:hover .ts-avatar { box-shadow: 0 0 0 3px var(--ts-hover); }
+.ts-header .ts-avatar { transition: box-shadow 0.12s ease-out; }
+
+.ts-header .ts-menu.dropdown-menu {
+    min-width: 232px;
+    margin-top: 8px;
+    padding: 6px;
+    border: 1px solid var(--ts-line);
+    border-radius: 10px;
+    background: var(--ts-surface);
+    box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.18), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
+}
+.ts-header .ts-menu-who { padding: 8px 10px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--ts-line); line-height: 1.3; }
+.ts-header .ts-menu-who strong { display: block; font-size: 0.875rem; font-weight: 600; color: var(--ts-ink); }
+.ts-header .ts-menu-who span { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.75rem; color: var(--ts-muted); }
+.ts-header .ts-menu .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--ts-text);
+}
+.ts-header .ts-menu .dropdown-item svg { flex: none; color: var(--ts-muted); }
+.ts-header .ts-menu .dropdown-item:hover, .ts-header .ts-menu .dropdown-item:focus { background: var(--ts-hover); color: var(--ts-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+    .ts-nav *, .ts-header * { transition: none !important; }
+}

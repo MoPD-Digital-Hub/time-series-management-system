@@ -75,7 +75,56 @@ def dashboard_index(request):
     else:
         verification_rate = 0
 
+    # --- 5. This year's reporting, by topic and category ---
+    # An indicator counts as reported once it has any value (annual, quarterly or monthly) for the year.
+    reported_ids = set()
+    if current_year:
+        for model in (AnnualData, QuarterData, MonthData):
+            reported_ids.update(
+                model.objects.filter(for_datapoint=current_year, performance__isnull=False, indicator__isnull=False)
+                .values_list('indicator_id', flat=True)
+            )
+    reporting = []
+    topics_qs = Topic.objects.filter(is_initiative=False).prefetch_related(
+        Prefetch('categories', queryset=Category.objects.filter(is_deleted=False).prefetch_related('indicators'))
+    )
+    for topic in topics_qs:
+        rows = []
+        for cat in topic.categories.all():
+            ids = [i.id for i in cat.indicators.all()]
+            if not ids:
+                continue
+            done = sum(1 for i in ids if i in reported_ids)
+            rows.append({'category': cat, 'total': len(ids), 'reported': done, 'percent': round(done * 100 / len(ids))})
+        if rows:
+            reporting.append({'topic': topic, 'rows': rows})
+
+    # Values entered for each month of the year, as bar heights relative to the busiest month.
+    month_values = []
+    for m in months_query:
+        n = MonthData.objects.filter(for_month=m, for_datapoint=current_year, performance__isnull=False).count()
+        month_values.append({'label': m.month_ENG, 'count': n})
+    busiest = max([m['count'] for m in month_values], default=0)
+    for m in month_values:
+        m['height'] = round(m['count'] * 100 / busiest) if busiest else 0
+
+    values_to_verify = sum(
+        model.objects.filter(is_verified=False, performance__isnull=False).count()
+        for model in (AnnualData, QuarterData, MonthData)
+    )
+
     context = {
+        'reporting': reporting,
+        'reported_count': len(reported_ids),
+        'month_values': month_values,
+        'month_values_total': sum(m['count'] for m in month_values),
+        'values_to_verify': values_to_verify,
+        'records': [
+            {'label': 'Annual', 'count': composition[0]},
+            {'label': 'Quarterly', 'count': composition[1]},
+            {'label': 'Monthly', 'count': composition[2]},
+        ],
+        'total_records': total_records,
         'total_topics': total_topics,
         'total_categories': total_categories,
         'total_indicators': total_indicators,
@@ -88,7 +137,7 @@ def dashboard_index(request):
         'cat_counts': cat_counts,
         'months': month_labels,
         'monthly_data': monthly_performance,
-        'latest_indicators': Indicator.objects.all().order_by('-created_at')[:5],
+        'latest_indicators': Indicator.objects.prefetch_related('for_category').order_by('-created_at', '-id')[:6],
         'current_year': current_year,
         'all_topics'    : Topic.objects.all(),
         'total_indicators': total_indicators,
