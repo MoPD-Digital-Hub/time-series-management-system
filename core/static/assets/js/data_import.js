@@ -81,7 +81,7 @@
         html += '<p class="de-line"><strong>' + esc(file.name) + '</strong>' +
             (found.length ? ' was read as: <strong>' + esc(found.join(' · ')) + '</strong>. ' : ': ') + (total
             ? plural(data.indicators, 'indicator', 'indicators') + ' with values. ' +
-              (data.verified ? 'New values will be saved as verified.' : 'New values will wait for review by a category manager.')
+              (data.verified ? 'New values will be saved as verified.' : 'New and changed values will wait for review by a category manager.')
             : (sheets.length ? 'Nothing in it differs from what is already recorded.' : '')) + '</p>';
         if (sheets.length) html += '<div class="de-legend"><span class="k-new">New</span><span class="k-changed">Changed</span><span class="k-same">Same as now</span><span class="k-error">Skipped</span></div>';
         sheets.forEach(function (sheet) { html += grid(sheet, sheets.length > 1); });

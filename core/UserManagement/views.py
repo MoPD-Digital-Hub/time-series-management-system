@@ -91,6 +91,10 @@ def user_management_dashboard(request):
 
 @login_required
 def users_list(request):
+    # Without this any signed-in account, with no role at all, could read every user's name and email.
+    if not (request.user.is_superuser or request.user.is_staff or request.user.is_category_manager):
+        messages.error(request, 'Access denied. Only administrators and category managers can manage users.')
+        return render(request, 'usermanagement/access_denied.html', status=403)
     search_query = request.GET.get('search', '')
     role_filter = request.GET.get('role', '')
     page_number = int(request.GET.get('page', 1))
@@ -489,6 +493,11 @@ def review_table_data(request):
 
 @login_required
 def documents_list(request):
+    if request.method == 'POST' and not (
+        request.user.is_superuser or request.user.is_staff or request.user.is_category_manager or request.user.is_importer
+    ):
+        messages.error(request, 'Access denied. Your account cannot upload documents.')
+        return render(request, 'usermanagement/access_denied.html', status=403)
     if request.method == 'POST':
         form = DocumentForm(request.POST, request.FILES)
         if form.is_valid():
@@ -524,6 +533,9 @@ def documents_list(request):
 
 @login_required
 def delete_document(request, id):
+    if not (request.user.is_superuser or request.user.is_staff or request.user.is_category_manager):
+        messages.error(request, 'Access denied. Only administrators and category managers can delete documents.')
+        return render(request, 'usermanagement/access_denied.html', status=403)
     document = get_object_or_404(Document, id=id)
     document.delete()
     messages.success(request, 'Document deleted successfully.')

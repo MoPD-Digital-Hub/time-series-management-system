@@ -37,7 +37,8 @@ def save_indicator_data_bulk(request):
 
     Who may save: administrators, and category managers and importers for indicators in a category assigned
     to them. A new value from a category manager or an administrator is saved as verified; an importer's
-    waits for review. Changing a value that already exists leaves its verification as it was.
+    waits for review, and so does an approved value that an importer changes. A manager's or administrator's
+    change leaves a value's verification as it was.
     A row that exists but holds no value yet counts as new.
     """
     user = request.user
@@ -113,6 +114,10 @@ def save_indicator_data_bulk(request):
         if first_value and obj.pk:
             # The row existed but held no value: this counts as a new value.
             obj.is_verified = verified_when_new
+            changed.append('is_verified')
+        elif field == 'performance' and obj.pk and obj.is_verified and not verified_when_new:
+            # An importer changed a figure someone had already approved: it goes back for review.
+            obj.is_verified = False
             changed.append('is_verified')
         if obj.pk:
             # Only the field that was typed, so a target saved a moment earlier is never written over.

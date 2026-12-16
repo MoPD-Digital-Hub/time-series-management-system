@@ -307,7 +307,7 @@ def read_workbook(upload, user):
 
 def apply_changes(changes, user):
     """Save what read_workbook found. New values from a category manager or administrator are verified; an
-    importer's wait for review. A changed value keeps the verification it had, as on the Data Entry page."""
+    importer's wait for review, and so does an approved value an importer changes, as on the Data Entry page."""
     verified_when_new = bool(user.is_category_manager or user.is_superuser)
     years = {}
     saved = 0
@@ -317,6 +317,8 @@ def apply_changes(changes, user):
             fields = {'performance': change['value'], 'submitted_by': user}
             if change['old'] is None:
                 fields['is_verified'] = verified_when_new      # the row existed but held no value: this is a new value
+            elif not verified_when_new:
+                fields['is_verified'] = False                  # an importer changed an approved figure: back for review
             saved += model.objects.filter(id=change['row_id']).update(**fields)
             continue
         if change['year'] not in years:
