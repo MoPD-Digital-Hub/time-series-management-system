@@ -34,6 +34,14 @@
                         <span class="pc-mtext">Admas AI</span>
                     </a>
                 </li>
+                {% if request.user.is_superuser or request.user.climate_user %}
+                <li class="pc-item">
+                    <a href="{% url 'climate_dashboard' %}" class="pc-link" title="Climate">
+                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.960A5.500 5.500 0 0 1 17 9.500a4.250 4.250 0 0 1 .5 8.500z"/></svg></span>
+                        <span class="pc-mtext">Climate</span>
+                    </a>
+                </li>
+                {% endif %}
                 <li class="pc-item pc-caption">Data Assets</li>
                 <li class="pc-item {% if request.resolver_match.url_name == 'data_topics' %}active{% endif %}">
                     <a href="{% url 'data_topics' %}" class="pc-link"{% if request.resolver_match.url_name == 'data_topics' %} aria-current="page"{% endif %} title="Topics">

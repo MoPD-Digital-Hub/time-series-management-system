@@ -19,6 +19,14 @@
 
                 <div class="navbar-content">
                         <ul class="pc-navbar">
+                                {% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %}
+                                <li class="pc-item">
+                                    <a href="{% url 'dashboard_index' %}" class="pc-link" title="Back to Data management">
+                                        <span class="pc-micon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span>
+                                        <span class="pc-mtext">Data management</span>
+                                    </a>
+                                </li>
+                                {% endif %}
                                 <li class="pc-item pc-caption">Climate</li>
                                 <li class="pc-item {% if n == 'climate_dashboard' %}active{% endif %}">
                                     <a href="{% url 'climate_dashboard' %}" class="pc-link"{% if n == 'climate_dashboard' %} aria-current="page"{% endif %} title="Dashboard">
