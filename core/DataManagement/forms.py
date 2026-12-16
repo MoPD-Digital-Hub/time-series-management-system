@@ -186,6 +186,8 @@ class UserAccountForm(forms.Form):
     projects = forms.ModelMultipleChoiceField(queryset=None, required=False, widget=forms.CheckboxSelectMultiple)
     is_active = forms.BooleanField(required=False, label='Account is active', help_text='Turn off to stop this person signing in. Their past entries stay.')
 
+    reset_password = forms.BooleanField(required=False, label='Create a new password', help_text='For someone who cannot sign in. The new password is shown to you once after saving.')
+
     def __init__(self, *args, instance=None, editor=None, categories=None, projects=None, **kwargs):
         self.instance = instance
         initial = kwargs.setdefault('initial', {})
@@ -221,9 +223,9 @@ class UserAccountForm(forms.Form):
             del self.fields['projects']
         else:
             self.fields['projects'].queryset = projects
-        # Nobody deactivates a new account, or their own.
+        # Nobody deactivates a new account, or their own; and your own password is changed under Edit Profile.
         if not instance or (editor and instance.pk == editor.pk):
-            del self.fields['is_active']
+            del self.fields['is_active'], self.fields['reset_password']
         for name in ('first_name', 'last_name', 'email'):
             self.fields[name].widget.attrs.update({'class': 'form-control', 'autocomplete': 'off'})
 

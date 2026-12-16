@@ -8,7 +8,8 @@
 </div><!-- [ Pre-loader ] End -->
 
 <!-- [ Header bar ] -->
-{% include 'common/app_header.html' with area_name="National indicators" %}
+{# An area that passes its own area_name (the climate pages do) keeps it; otherwise this is the main data view. #}
+{% include 'common/app_header.html' with area_name=area_name|default:"National indicators" %}
 
 <!-- jQuery for AJAX calls -->
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>

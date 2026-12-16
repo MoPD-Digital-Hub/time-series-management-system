@@ -1,0 +1,447 @@
+/* The climate area. Its sidebar and header are the shared ones (app-shell.css, .ts-nav / .ts-header); this
+   file fits the climate pages to that frame and keeps the page styles that used to travel inside the old
+   climate sidebar include. Loaded by templates/base/common/climate_sidebar.html. */
+
+/* ---- Fit to the shared frame ----
+   Four pages (dashboard, resources, KPI lists) use <main class="climate-main-content"> instead of the
+   theme's .pc-container, so they follow the sidebar's width and the header's height here. */
+body main.climate-main-content {
+    margin-left: 280px; min-height: 100vh;
+    background: var(--ts-ground, #f6f8fb);
+}
+/* Room for the fixed header, whatever padding the page gives its <main>. */
+body main.climate-main-content::before { content: ""; display: block; height: 74px; }
+@media (min-width: 1025px) {
+    .pc-sidebar.ts-nav.pc-sidebar-hide ~ main.climate-main-content { margin-left: 72px; }
+}
+@media (max-width: 1024px) {
+    body main.climate-main-content { margin-left: 0; }
+}
+
+/* Bootstrap, loaded by those four pages, restyles links and lists inside the shared frame: put them back. */
+.pc-sidebar.ts-nav ul, .pc-header.ts-header ol { padding-left: 0; margin-bottom: 0; }
+.pc-sidebar.ts-nav a, .pc-header.ts-header a { text-decoration: none; }
+.pc-header.ts-header .ts-crumbs { margin: 0; }
+
+/* The climate pages' own headings, cards and tables, on the shared colours. */
+main.climate-main-content .content-header { background: var(--ts-surface, #fff); border-bottom: 1px solid var(--ts-line, #e3e8ef); box-shadow: none; }
+main.climate-main-content .content-header h1, main.climate-main-content h2 { letter-spacing: -0.02em; color: var(--ts-ink, #17212f); }
+main.climate-main-content .card, main.climate-main-content .content-card, main.climate-main-content .stat-card {
+    border: 1px solid var(--ts-line, #e3e8ef) !important; border-radius: 12px; box-shadow: none !important;
+}
+main.climate-main-content .stat-card:hover { transform: none; }
+main.climate-main-content .table thead th, main.climate-main-content .data-table th {
+    background: var(--ts-ground, #f6f8fb); text-transform: none; letter-spacing: 0; font-size: 0.75rem; font-weight: 600; color: var(--ts-muted, #5d6b7e);
+}
+main.climate-main-content .btn-primary { background: var(--ts-accent, #1d4ed8); border-color: var(--ts-accent, #1d4ed8); box-shadow: none; border-radius: 8px; }
+main.climate-main-content .btn-primary:hover { background: var(--ts-accent, #1d4ed8); filter: brightness(0.93); transform: none; box-shadow: none; }
+
+/* ---- Page styles carried over from the old sidebar include ---- */
+    .topic-card .topic-bg {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scale(1.5);
+            transition: transform 0.5s ease-out;
+    }
+
+    .topic-card:hover .topic-bg {
+            transform: scale(1);
+    }
+
+    /* Modern user card */
+
+    .stat-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+        border-left: 4px solid transparent;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .stat-card.primary { border-left-color: #3b82f6; }
+    .stat-card.success { border-left-color: #10b981; }
+    .stat-card.warning { border-left-color: #f59e0b; }
+    .stat-card.info { border-left-color: #06b6d4; }
+
+    .stat-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .stat-card.primary .stat-icon { background: rgba(59,130,246,0.1); color: #3b82f6; }
+    .stat-card.success .stat-icon { background: rgba(16,185,129,0.1); color: #10b981; }
+    .stat-card.warning .stat-icon { background: rgba(245,158,11,0.1); color: #f59e0b; }
+    .stat-card.info .stat-icon { background: rgba(6,182,212,0.1); color: #06b6d4; }
+
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin: 0.5rem 0 0.25rem;
+    }
+
+    .stat-label {
+        color: #64748b;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    /* Content Cards */
+    .content-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        margin-bottom: 1.5rem;
+    }
+
+    .card-title {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .card-title i {
+        color: #3b82f6;
+    }
+
+    /* Chart Container */
+    .chart-wrapper {
+        height: 350px;
+        position: relative;
+        min-height: 350px;
+    }
+
+    .chart-wrapper canvas {
+        max-height: 100% !important;
+    }
+
+    /* Table */
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .data-table thead {
+        background: #f8fafc;
+    }
+
+    .data-table th {
+        padding: 1rem;
+        text-align: left;
+        font-weight: 600;
+        color: #475569;
+        font-size: 0.875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-bottom: 2px solid #e2e8f0;
+    }
+
+    .data-table td {
+        padding: 1rem;
+        border-bottom: 1px solid #e2e8f0;
+        color: #475569;
+    }
+
+    .data-table tbody tr:hover {
+        background: #f8fafc;
+    }
+
+    .indicator-row:hover {
+        background: #f1f5f9 !important;
+        transform: scale(1.01);
+        transition: all 0.2s ease;
+    }
+
+    /* Category Badge */
+    .category-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        margin-right: 0.5rem;
+        margin-bottom: 0.25rem;
+    }
+
+    .badge-primary { background: rgba(59,130,246,0.1); color: #3b82f6; }
+
+    /* Document Card */
+    .document-item {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 1.25rem;
+        margin-bottom: 1rem;
+        transition: all 0.3s ease;
+    }
+
+    .document-item:hover {
+        border-color: #3b82f6;
+        box-shadow: 0 4px 12px rgba(59,130,246,0.1);
+        transform: translateY(-2px);
+    }
+
+    /* Search Box */
+    .search-input {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        transition: all 0.3s ease;
+    }
+
+    .search-input:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+    }
+
+    /* Filter Buttons */
+    .filter-btn {
+        padding: 0.5rem 1rem;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-right: 0.5rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .filter-btn:hover {
+        border-color: #3b82f6;
+        color: #3b82f6;
+    }
+
+    .filter-btn.active {
+        background: #3b82f6;
+        color: #fff;
+        border-color: #3b82f6;
+    }
+
+    /* Document Category Tabs */
+    .document-category-tab {
+        padding: 0.75rem 1.25rem;
+        border: 2px solid #e2e8f0;
+        background: #fff;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-right: 0.5rem;
+        margin-bottom: 0.5rem;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .document-category-tab:hover {
+        border-color: #3b82f6;
+        color: #3b82f6;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(59,130,246,0.2);
+    }
+
+    .document-category-tab.active {
+        background: #3b82f6;
+        color: #fff;
+        border-color: #3b82f6;
+        box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+    }
+
+    .document-category-tab.active:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(59,130,246,0.4);
+    }
+
+    /* Tab Content */
+    .tab-content {
+        display: none;
+    }
+
+    .tab-content.active {
+        display: block;
+    }
+
+    /* Responsive */
+
+    .btn-primary {
+        background: #3b82f6;
+        color: #fff;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .btn-primary:hover {
+        background: #2563eb;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+    }
+
+    /* Bottom Drawer/Canvas */
+    .indicator-drawer {
+        position: fixed;
+        bottom: 0;
+        left: var(--sidebar-width);
+        right: 0;
+        height: 0;
+        background: #fff;
+        box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+        z-index: 1000;
+        transition: height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .indicator-drawer.open {
+        height: 85vh;
+    }
+
+    .drawer-header {
+        padding: 1.5rem 2rem;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #f8fafc;
+        flex-shrink: 0;
+    }
+
+    .drawer-header h3 {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #1e293b;
+    }
+
+    .drawer-close-btn {
+        background: none;
+        border: none;
+        font-size: 1.5rem;
+        color: #64748b;
+        cursor: pointer;
+        padding: 0.5rem;
+        border-radius: 6px;
+        transition: all 0.2s;
+    }
+
+    .drawer-close-btn:hover {
+        background: #e2e8f0;
+        color: #1e293b;
+    }
+
+    .drawer-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 2rem;
+    }
+
+    .drawer-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0,0,0,0.5);
+        z-index: 999;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.3s, visibility 0.3s;
+    }
+
+    .drawer-overlay.show {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .metadata-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .metadata-item {
+        background: #f8fafc;
+        padding: 1rem;
+        border-radius: 8px;
+        border-left: 3px solid #3b82f6;
+    }
+
+    .metadata-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        color: #64748b;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        margin-bottom: 0.5rem;
+    }
+
+    .metadata-value {
+        font-size: 1rem;
+        color: #1e293b;
+        font-weight: 500;
+    }
+
+    .drawer-chart-container {
+        height: 400px;
+        min-height: 400px;
+        margin-bottom: 2rem;
+        background: #fff;
+        border-radius: 8px;
+        padding: 1rem;
+        border: 1px solid #e2e8f0;
+        position: relative;
+    }
+
+    .drawer-chart-container canvas {
+        max-height: 100% !important;
+    }
+
+    .drawer-table-container {
+        background: #fff;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+    }
+
+    @media (max-width: 768px) {
+        .indicator-drawer {
+            left: 0;
+        }
+        .indicator-drawer.open {
+            height: 90vh;
+        }
+    }
+</style>
+
+/* A wide table scrolls inside its card on a small screen instead of widening the page. */
+@media (max-width: 1024px) {
+    main.climate-main-content .content-card, main.climate-main-content .card { max-width: 100%; overflow-x: auto; }
+}

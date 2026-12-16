@@ -3,124 +3,112 @@
 <html lang="en">
 <head>
     {% include 'base/common/head.html' %}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
-    
-    <style>
-        :root { --mopd-blue: #3f8cff; --mopd-bg: #f8fafd; }
-        body { background-color: var(--mopd-bg); font-family: 'Inter', sans-serif; }
-        
-        .card { border-radius: 20px; border: none; box-shadow: 0 10px 40px rgba(0,0,0,0.04); }
-        .form-label { font-weight: 600; font-size: 0.85rem; color: #4b5563; margin-bottom: 0.5rem; }
-        
-        .form-control { 
-            border: 1px solid #e5e7eb; border-radius: 12px; padding: 0.75rem 1rem; 
-            background: #fcfdfe; transition: 0.2s;
-        }
-        .form-control:focus { border-color: var(--mopd-blue); box-shadow: 0 0 0 4px rgba(63, 140, 255, 0.1); }
-
-        /* Custom Sectioning */
-        .section-tag { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; color: var(--mopd-blue); letter-spacing: 1px; }
-        
-        /* Choices.js Customization */
-        .choices__inner { border-radius: 12px !important; border: 1px solid #e5e7eb !important; background: #fcfdfe !important; }
-        .choices__pill { background: var(--mopd-blue) !important; border-radius: 6px !important; border: none !important; }
-        
-        .btn-save { padding: 12px 30px; border-radius: 12px; font-weight: 600; }
-        .btn-cancel { padding: 12px 30px; border-radius: 12px; font-weight: 600; color: #64748b; }
-    </style>
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/auth.css' %}">
 </head>
 
 <body>
-{% include 'data_management/common/nav.html' %}
-{% include 'data_management/common/header.html' %}
+    {% include 'data_management/common/nav.html' %}
+    {% include 'data_management/common/header.html' %}
 
-{% include 'data_management/common/messages.html' %}
+    <div class="pc-container">
+        <div class="pc-content ts-page">
 
-<div class="pc-container">
-    <div class="pc-content">
-        
-        <div class="row justify-content-center">
-            <div class="col-lg-8">
-                
-                <div class="mb-4">
-                    <a href="{% url 'user_management_dashboard' %}" class="text-decoration-none text-muted small fw-bold">
-                        <i class="ti ti-arrow-left me-1"></i> Back to User List
-                    </a>
+            <div class="lp-head">
+                <div>
+                    <h1>Edit Profile</h1>
+                    <p>Your name, the email you sign in with, and your password.</p>
                 </div>
-
-                <div class="card shadow-sm">
-                    <div class="card-body p-lg-5">
-                        <div class="text-center mb-5">
-                            <div class="d-inline-flex align-items-center justify-content-center bg-soft-primary text-primary rounded-circle mb-3" style="width: 60px; height: 60px;">
-                                <i class="ti ti-user-cog fs-1"></i>
-                            </div>
-                            <h3 class="fw-bold">{{ title }}</h3>
-                            <p class="text-muted">Edit your profile info.</p>
-                        </div>
-
-                        <form method="post">
-                            {% csrf_token %}
-
-                            <div class="mb-3">
-                                <label>First Name</label>
-                                <input type="text" name="first_name" class="form-control"
-                                    value="{{ user_obj.first_name }}">
-                            </div>
-
-                            <div class="mb-3">
-                                <label>Last Name</label>
-                                <input type="text" name="last_name" class="form-control"
-                                    value="{{ user_obj.last_name }}">
-                            </div>
-
-                            <div class="mb-3">
-                                <label>Email</label>
-                                <input type="email" name="email" class="form-control"
-                                    value="{{ user_obj.email }}">
-                            </div>
-
-                            <hr>
-
-                            <div class="mb-3">
-                                <label>New Password (optional)</label>
-                                <input type="password" name="password" class="form-control">
-                            </div>
-
-                            <div class="mb-3">
-                                <label>Confirm Password</label>
-                                <input type="password" name="confirm_password" class="form-control">
-                            </div>
-
-                            <button class="btn btn-primary">Update Profile</button>
-                        </form>
-
-                    </div>
-                </div>
-
             </div>
+
+            {% for message in messages %}
+            <p class="pf-note{% if message.tags == 'error' %} is-bad{% endif %}" role="status">
+                <svg viewBox="0 0 24 24" aria-hidden="true">{% if message.tags == 'error' %}<path d="M12 8v5M12 16.500h.01"/><circle cx="12" cy="12" r="9"/>{% else %}<path d="m5 12.500 4.500 4.500L19 7.500"/>{% endif %}</svg>
+                {{ message }}
+            </p>
+            {% endfor %}
+
+            <div class="pf-layout">
+                <aside class="pf-card" aria-label="Your account">
+                    <span class="pf-avatar" aria-hidden="true">{{ user_obj.first_name|slice:":1"|upper }}{{ user_obj.last_name|slice:":1"|upper }}</span>
+                    <strong>{{ user_obj.get_full_name|default:user_obj.email }}</strong>
+                    <span>{{ user_obj.email }}</span>
+                    <dl>
+                        <div><dt>Role</dt><dd>{{ role_name }}</dd></div>
+                        {% if user_obj.manager %}<div><dt>Reports to</dt><dd>{{ user_obj.manager.get_full_name|default:user_obj.manager.email }}</dd></div>{% endif %}
+                        <div><dt>Member since</dt><dd>{{ user_obj.date_joined|date:"j M Y" }}</dd></div>
+                    </dl>
+                    <small>Your role and categories are set by an administrator.</small>
+                </aside>
+
+                <div class="pf-forms">
+                    <form method="post" class="mf-page pf-form" novalidate>
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="profile">
+                        <header class="mf-head"><div><h2>Personal details</h2><p>Shown beside the figures you enter and approve.</p></div></header>
+                        <div class="mf-body">
+                            {% if profile_errors %}<div class="mf-alert" role="alert"><strong>Not saved.</strong> <span>Check the fields marked below.</span></div>{% endif %}
+                            <div class="mf-grid" style="margin-top: 16px;">
+                                <div class="mf-field{% if profile_errors.first_name %} has-error{% endif %}">
+                                    <label for="pf-first">First name <span class="mf-req" aria-hidden="true">*</span></label>
+                                    <input type="text" id="pf-first" name="first_name" value="{{ profile.first_name }}" maxlength="150" autocomplete="given-name" required>
+                                    {% if profile_errors.first_name %}<small class="mf-error">{{ profile_errors.first_name }}</small>{% endif %}
+                                </div>
+                                <div class="mf-field{% if profile_errors.last_name %} has-error{% endif %}">
+                                    <label for="pf-last">Last name <span class="mf-req" aria-hidden="true">*</span></label>
+                                    <input type="text" id="pf-last" name="last_name" value="{{ profile.last_name }}" maxlength="150" autocomplete="family-name" required>
+                                    {% if profile_errors.last_name %}<small class="mf-error">{{ profile_errors.last_name }}</small>{% endif %}
+                                </div>
+                                <div class="mf-field is-wide{% if profile_errors.email %} has-error{% endif %}">
+                                    <label for="pf-email">Email <span class="mf-req" aria-hidden="true">*</span></label>
+                                    <input type="email" id="pf-email" name="email" value="{{ profile.email }}" autocomplete="email" required>
+                                    {% if profile_errors.email %}<small class="mf-error">{{ profile_errors.email }}</small>{% else %}<small class="mf-hint">You sign in with this address. Change it and you sign in with the new one.</small>{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <footer class="mf-foot"><button type="submit" class="mf-btn is-primary">Save details</button></footer>
+                    </form>
+
+                    {# The password form posts Django's own field names (old_password, new_password1, new_password2). #}
+                    <form method="post" class="mf-page pf-form" id="password" novalidate>
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="password">
+                        <header class="mf-head"><div><h2>Password</h2><p>Changing it keeps you signed in here and signs you out everywhere else.</p></div></header>
+                        <div class="mf-body">
+                            {% if password_form.errors %}<div class="mf-alert" role="alert"><strong>Password not changed.</strong> <span>Check the fields marked below.</span></div>{% endif %}
+                            <div class="mf-grid" style="margin-top: 16px;">
+                                <div class="mf-field is-wide{% if password_form.old_password.errors %} has-error{% endif %}">
+                                    <label for="{{ password_form.old_password.id_for_label }}">Current password <span class="mf-req" aria-hidden="true">*</span></label>
+                                    {{ password_form.old_password }}
+                                    {% for error in password_form.old_password.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+                                </div>
+                                <div class="mf-field{% if password_form.new_password1.errors %} has-error{% endif %}">
+                                    <label for="{{ password_form.new_password1.id_for_label }}">New password <span class="mf-req" aria-hidden="true">*</span></label>
+                                    {{ password_form.new_password1 }}
+                                    {% for error in password_form.new_password1.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+                                </div>
+                                <div class="mf-field{% if password_form.new_password2.errors %} has-error{% endif %}">
+                                    <label for="{{ password_form.new_password2.id_for_label }}">Repeat the new password <span class="mf-req" aria-hidden="true">*</span></label>
+                                    {{ password_form.new_password2 }}
+                                    {% for error in password_form.new_password2.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+                                </div>
+                            </div>
+                            <ul class="pf-rules">
+                                <li>At least 8 characters</li>
+                                <li>Not only numbers</li>
+                                <li>Not a common password, and not close to your name or email</li>
+                            </ul>
+                        </div>
+                        <footer class="mf-foot"><button type="submit" class="mf-btn is-primary">Change password</button></footer>
+                    </form>
+                </div>
+            </div>
+
         </div>
-
     </div>
-</div>
 
-{% include 'data_management/common/footer.html' %}
-{% include 'data_management/common/js.html' %}
-
-<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const element = document.getElementById('categorySelect');
-        if (element) {
-            new Choices(element, {
-                removeItemButton: true,
-                placeholder: true,
-                placeholderValue: 'Click to select categories...',
-                itemSelectText: '',
-                shouldSort: false,
-            });
-        }
-    });
-</script>
+    {% include 'data_management/common/footer.html' %}
+    {% include 'data_management/common/js.html' %}
 </body>
 </html>

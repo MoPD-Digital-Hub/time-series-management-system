@@ -95,10 +95,11 @@ Needs `form`, `instance`, `heading`, `subheading`, `submit_label`, `action` and 
             <legend>Access</legend>
             <div class="mf-switches">
                 <label>{{ form.is_active }} <span>{{ form.is_active.label }}<small>{{ form.is_active.help_text }}</small></span></label>
+                <label>{{ form.reset_password }} <span>{{ form.reset_password.label }}<small>{{ form.reset_password.help_text }}</small></span></label>
             </div>
         </fieldset>
         {% elif not instance %}
-        <p class="mf-hint" style="margin-top: 16px;">The account starts with the standard first-time password. Ask them to change it under Edit Profile after signing in.</p>
+        <p class="mf-hint" style="margin-top: 16px;">After you add them you are shown their password once. Pass it on yourself; they can change it under Edit Profile.</p>
         {% endif %}
     </div>
 

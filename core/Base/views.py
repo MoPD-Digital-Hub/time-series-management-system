@@ -513,7 +513,7 @@ def users_list_climate(request):
 @login_required
 def climate_review_table_data(request):
     if not (request.user.is_category_manager or request.user.is_superuser):
-         return render(request, 'usermanagement/access_denied_climate.html') 
+         return render(request, 'usermanagement/climate_access_denied.html') 
     return render(request, 'usermanagement/review_table_data_climate.html')
 
 

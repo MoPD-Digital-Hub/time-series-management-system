@@ -1,94 +1,133 @@
 {% load static %}
-{% include 'base/common/head.html' %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/projects.css' %}">
+    <script src="{% static 'assets/js/modal_form.js' %}" defer></script>
+    <script src="{% static 'assets/js/combo_select.js' %}" defer></script>
+</head>
+
 <body>
-{% include 'data_management/common/nav.html' %}
-{% include 'data_management/common/header.html' %}
+    {% include 'data_management/common/nav.html' %}
+    {% include 'data_management/common/header.html' %}
 
-{% include 'data_management/common/messages.html' %}
-<div class="pc-container">
-  <div class="pc-content">
-    <h3 class="mb-4">Documents</h3>
+    <div class="pc-container">
+        <div class="pc-content ts-page">
 
-    <!-- ================= TOP FILTER ================= -->
-    <div class="row mb-4">
-      <div class="col-md-4">
-        <select class="form-select" id="topicFilter">
-          <option value="">All Topics</option>
-          {% for t in topics %}
-          <option value="{{ t.id }}" {% if selected_topic == t.id %}selected{% endif %}>{{ t.title_ENG }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="col-md-8 text-end">
-        <a href="{% url 'add_document' %}" class="btn btn-primary">Add Document</a>
-      </div>
-    </div>
+            <div class="lp-head">
+                <div>
+                    <h1>File Archive</h1>
+                    <p>{{ total_count }} document{{ total_count|pluralize }}. Reports, plans and other files kept with the topic and category they belong to.</p>
+                </div>
+                {% if can_add %}
+                <a href="{% url 'add_document' %}" class="lp-btn is-primary" data-modal-form>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Add document
+                </a>
+                {% endif %}
+            </div>
 
-    <!-- ================= DOCUMENTS TABLE ================= -->
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <div class="table-responsive">
-          <table class="table table-hover align-middle" id="documentsTable">
-            <thead class="table-light">
-              <tr>
-                <th>#</th>
-                <th>Title (ENG)</th>
-                <th>Title (AMH)</th>
-                <th>Topic</th>
-                <th>Category</th>
-                <th>Document Category</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>File</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for doc in documents %}
-              <tr>
-                <td>{{ forloop.counter }}</td>
-                <td>{{ doc.title_ENG }}</td>
-                <td>{{ doc.title_AMH }}</td>
-                <td>{% if doc.topic %}{{ doc.topic.title_ENG }}{% else %}-{% endif %}</td>
-                <td>{% if doc.category %}{{ doc.category.name_ENG }}{% else %}-{% endif %}</td>
-                <td>{% if doc.document_category %}{{ doc.document_category.name_ENG }}{% else %}-{% endif %}</td>
-                <td>{{ doc.file_type }}</td>
-                <td>
-                  {% if doc.is_verified %}
-                  <span class="badge bg-success">Verified</span>
-                  {% else %}
-                  <span class="badge bg-warning text-dark">Pending</span>
-                  {% endif %}
-                </td>
-                <td>
-                  {% if doc.file %}
-                  <a href="{{ doc.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">View</a>
-                  {% else %}-{% endif %}
-                </td>
-                <td>
-                  <a href="{% url 'edit_document' doc.id %}" class="btn btn-sm btn-info">Edit</a>
-                </td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="10" class="text-center">No documents found</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
+            <div class="lp-panel">
+                <form method="get" class="lp-filters" role="search">
+                    <div class="lp-search">
+                        <label class="visually-hidden" for="pf-q">Search documents</label>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                        <input type="search" id="pf-q" name="q" value="{{ query }}" placeholder="Search by title, category or group" autocomplete="off">
+                    </div>
+                    <label class="visually-hidden" for="topicFilter">Topic</label>
+                    <select id="topicFilter" data-combo name="topic" class="lp-select" onchange="this.form.submit()">
+                        <option value="">All topics</option>
+                        {% for t in topics %}
+                        <option value="{{ t.id }}" {% if selected_topic == t.id %}selected{% endif %}>{{ t.title_ENG }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="lp-btn">Search</button>
+                    {% if selected_topic or query %}<a href="{% url 'data_documents' %}" class="lp-clear">Clear filters</a>{% endif %}
+                    <span class="lp-count">{% if selected_topic or query %}{{ paginator.count }} shown{% endif %}</span>
+                </form>
+
+                {% if documents %}
+                <div class="lp-table-wrap">
+                    <table class="lp-table" id="documentsTable">
+                        <thead>
+                            <tr>
+                                <th scope="col">Document</th>
+                                <th scope="col" class="hide-narrow">Filed under</th>
+                                <th scope="col" class="hide-narrow">Group</th>
+                                <th scope="col">Status</th>
+                                <th scope="col"><span class="visually-hidden">Open</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for doc in documents %}
+                            <tr>
+                                <td class="lp-main">
+                                    <div class="pf-doc">
+                                        <span class="pf-ext" aria-hidden="true">{{ doc.extension|default:"FILE" }}</span>
+                                        <div>
+                                            {% if doc.file %}<a href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.title_ENG }}</a>{% else %}<strong>{{ doc.title_ENG }}</strong>{% endif %}
+                                            <span class="lp-sub">{{ doc.get_file_type_display }}{% if doc.title_AMH and doc.title_AMH != doc.title_ENG %} · <span lang="am">{{ doc.title_AMH }}</span>{% endif %}</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="hide-narrow">
+                                    {% if doc.category %}{{ doc.category.name_ENG }}{% else %}<span class="lp-sub">No category</span>{% endif %}
+                                    {% if doc.topic %}<span class="lp-sub">{{ doc.topic.title_ENG }}</span>{% endif %}
+                                </td>
+                                <td class="hide-narrow">{% if doc.document_category %}{{ doc.document_category.name_ENG }}{% else %}<span class="lp-sub">None</span>{% endif %}</td>
+                                <td>{% if doc.is_verified %}<span class="lp-state ok">Verified</span>{% else %}<span class="lp-state wait">Awaiting review</span>{% endif %}</td>
+                                <td class="num">
+                                    {% if doc.can_edit %}
+                                    <span class="lp-actions"><a href="{% url 'edit_document' doc.id %}" data-modal-form title="Edit document" aria-label="Edit {{ doc.title_ENG }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg></a></span>
+                                    {% endif %}
+                                    {% if doc.file %}
+                                    <a href="{{ doc.file.url }}" target="_blank" rel="noopener" class="lp-row-link" aria-label="Open the file of {{ doc.title_ENG }} in a new tab">
+                                        Open file
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if paginator.num_pages > 1 %}
+                <nav class="lp-pager" aria-label="Pages">
+                    <span>Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ paginator.count }}</span>
+                    <ul class="lp-pages">
+                        <li>{% if page_obj.has_previous %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous page">‹</a>{% else %}<span class="is-off" aria-hidden="true">‹</span>{% endif %}</li>
+                        {% for num in paginator.page_range %}
+                        <li>{% if page_obj.number == num %}<span aria-current="page">{{ num }}</span>{% else %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ num }}">{{ num }}</a>{% endif %}</li>
+                        {% endfor %}
+                        <li>{% if page_obj.has_next %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next page">›</a>{% else %}<span class="is-off" aria-hidden="true">›</span>{% endif %}</li>
+                    </ul>
+                </nav>
+                {% endif %}
+
+                {% else %}
+                <div class="lp-empty">
+                    {% if selected_topic or query %}
+                    <strong>No document matches these filters</strong>
+                    <span>Try a different title, or another topic.</span>
+                    <a href="{% url 'data_documents' %}" class="lp-btn">Clear filters</a>
+                    {% else %}
+                    <strong>No documents yet</strong>
+                    <span>{% if can_add %}Add the first file and say which category it belongs to.{% else %}Documents are added by administrators, category managers and data importers.{% endif %}</span>
+                    {% if can_add %}<a href="{% url 'add_document' %}" class="lp-btn is-primary" data-modal-form>Add document</a>{% endif %}
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
         </div>
-      </div>
     </div>
 
-  </div>
-</div>
-
-{% include 'data_management/common/footer.html' %}
-{% include 'data_management/common/js.html' %}
-
-<script>
-  // Filter by topic
-  document.getElementById('topicFilter').addEventListener('change', function() {
-    var topic_id = this.value;
-    window.location.href = "?topic=" + topic_id;
-  });
-</script>
+    {% include 'data_management/common/footer.html' %}
+    {% include 'data_management/common/js.html' %}
 </body>
+</html>

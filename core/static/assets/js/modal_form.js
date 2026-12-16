@@ -141,6 +141,27 @@
             });
     }
 
+    // Something the server will not show again (a new account's password). It is built with textContent,
+    // kept out of storage, and gone once the dialog closes and the page reloads.
+    function reveal(secret) {
+        dialog.innerHTML = '<div class="mf-secret"><h2></h2><p></p><div class="mf-secret-row"><code></code>' +
+            '<button type="button" class="mf-btn" data-copy>Copy</button></div>' +
+            '<button type="button" class="mf-btn is-primary" data-done>Done</button></div>';
+        dialog.querySelector('h2').textContent = secret.heading;
+        dialog.querySelector('p').textContent = secret.text;
+        dialog.querySelector('code').textContent = secret.value;
+        var copy = dialog.querySelector('[data-copy]');
+        copy.addEventListener('click', function () {
+            var done = function () { copy.textContent = 'Copied'; };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(secret.value).then(done, function () { copy.textContent = 'Select it and copy'; });
+            else copy.textContent = 'Select it and copy';
+        });
+        var finish = function () { window.location.reload(); };
+        dialog.querySelector('[data-done]').addEventListener('click', finish);
+        dialog.addEventListener('close', finish);
+        dialog.querySelector('[data-done]').focus();
+    }
+
     function save(event) {
         event.preventDefault();
         if (busy) return;
@@ -160,6 +181,7 @@
             if (!r.ok) throw new Error(r.status);
             return r.json().then(function (data) {
                 dirty = false;
+                if (data.secret) { busy = false; return reveal(data.secret); }   // a new password: shown once, then the page reloads
                 try { sessionStorage.setItem(NOTE, data.title || '1'); } catch (e) {}
                 window.location.reload();
             });

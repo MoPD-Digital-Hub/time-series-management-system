@@ -6,7 +6,7 @@
 
 <body>
     {% include "base/common/climate_sidebar.html" %}
-         {% include 'base/common/header.html' %}
+         {% url 'climate_dashboard' as climate_home %}{% include 'base/common/header.html' with area_name="Climate" area_url=climate_home %}
     <div class="pc-container">
         <div class="pc-content">
             <div class="flex flex-col sm:flex-row gap-4 sm:gap-6 mb-6">

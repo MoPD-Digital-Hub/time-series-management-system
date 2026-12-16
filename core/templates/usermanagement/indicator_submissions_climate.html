@@ -5,7 +5,7 @@
 
 <body>
    {% include "base/common/climate_sidebar.html" %}
-         {% include 'base/common/header.html' %}
+         {% url 'climate_dashboard' as climate_home %}{% include 'base/common/header.html' with area_name="Climate" area_url=climate_home %}
 
     </div><!-- [ Header ] end -->
     <!-- [ Main Content ] start -->

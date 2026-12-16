@@ -1169,52 +1169,114 @@ def user_can_fill_project(user, project):
         return False
     if user.is_superuser or getattr(user, 'is_project_manager', False):
         return True
+    if project is None:
+        return False       # a sub-project that has lost its project belongs to nobody
     return project.managers.filter(pk=user.pk).exists()
 
+def _review_filters(request, source):
+    """The Quality Control tab and filters named in a query string or a posted form."""
+    from . import quality
+    kind = source.get('kind') if source.get('kind') in quality.KINDS else None
+    query = (source.get('q') or '').strip()
+    category = int(source['category']) if (source.get('category') or '').isdigit() else None
+    return kind, query, category
+
+
 @login_required
-@user_passes_test(is_category_manager)
 def verification_dashboard(request):
+    """Quality Control: what is waiting for this reviewer, one tab per frequency plus new indicators."""
+    from . import quality
+    user = request.user
+    if not quality.can_review(user):
+        raise PermissionDenied("Only category managers and administrators review data.")
+    kind, query, category = _review_filters(request, request.GET)
+    totals = quality.counts(user)
+    if kind is None:
+        kind = next((k for k in quality.KINDS if totals[k]), 'annual')      # open on the first tab with work in it
+    rows = quality.pending(user, kind, query, category)
+    paginator = Paginator(rows, 50)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    if kind != 'indicator':
+        page_obj.object_list = quality.describe(page_obj.object_list, kind)
+
+    scope = quality.review_categories(user)
+    categories = Category.objects.filter(is_deleted=False).order_by('name_ENG')
+    if scope is not None:
+        categories = categories.filter(id__in=scope)
+    filters = '&'.join(f'{k}={v}' for k, v in (('q', query), ('category', category or '')) if v)
     context = {
-        "indicators": get_unverified_indicators(request.user),
-        "annual_data": get_unverified_annual_data(request.user),
-        "quarter_data": get_unverified_quarter_data(request.user),
-        "month_data": get_unverified_month_data(request.user),
+        'kind': kind,
+        'kind_label': quality.KINDS[kind][1],
+        'tabs': [{'key': k, 'label': spec[1], 'count': totals[k]} for k, spec in quality.KINDS.items()],
+        'waiting': sum(totals.values()),
+        'rows': page_obj, 'page_obj': page_obj, 'paginator': paginator,
+        'shown': paginator.count,
+        'query': query, 'category': category, 'categories': categories, 'filters': filters,
+        'nothing_assigned': scope is not None and not scope,
     }
     return render(request, "data_management/verifications.html", context)
 
+
 @login_required
-@user_passes_test(lambda u: u.is_category_manager)
 def bulk_verify(request, model):
-    model_map = {
-        "indicator": Indicator,
-        "annual": AnnualData,
-        "quarter": QuarterData,
-        "month": MonthData,
-    }
-
-    ids = request.POST.getlist("ids")
-
-    model_map[model].objects.filter(
-        id__in=ids
-    ).update(
-        is_verified=True
-    )
-
+    """Approve or send back rows of one kind. Posted by the Quality Control page: `ids` with
+    action=verify|reject, or row_verify / row_reject for a single row, or everything=1 for the whole
+    filtered queue. Rows outside the reviewer's categories are left alone whatever is sent."""
+    from . import quality
+    from django.http import Http404
+    from django.utils.http import url_has_allowed_host_and_scheme
+    user = request.user
+    if not quality.can_review(user):
+        raise PermissionDenied("Only category managers and administrators review data.")
+    if model not in quality.KINDS:
+        raise Http404("Unknown kind of record.")
+    if request.method == 'POST':
+        post = request.POST
+        action, ids = ('reject' if post.get('action') == 'reject' else 'verify'), post.getlist('ids')
+        if post.get('row_verify'):
+            action, ids = 'verify', [post['row_verify']]
+        elif post.get('row_reject'):
+            action, ids = 'reject', [post['row_reject']]
+        _, query, category = _review_filters(request, post)
+        done = quality.decide(user, model, ids, action, everything=post.get('everything') == '1' and action == 'verify', query=query, category=category)
+        noun = 'indicator' if model == 'indicator' else 'value'
+        if done:
+            messages.success(request, f"{done} {noun}{'' if done == 1 else 's'} {'sent back' if action == 'reject' else 'approved'}.")
+        else:
+            messages.warning(request, "Nothing was changed. Select at least one row that is still waiting.")
+        back = post.get('next') or ''
+        if back and url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}):
+            return redirect(back)
     return redirect("verification_dashboard")
 
 
 ######## Documents ##########
 from .forms import DocumentForm
 
+def _document_categories(user):
+    """The categories whose documents a person may file and change: None for an administrator (all of
+    them), the assigned ones for a category manager or importer, and none at all for anyone else."""
+    if user.is_superuser:
+        return None
+    if user.is_category_manager or user.is_importer:
+        return Category.objects.filter(category_managers__manager=user, is_deleted=False).distinct()
+    return Category.objects.none()
+
+
+def _can_change_document(user, doc, mine):
+    return mine is None or (doc.category_id is not None and mine.filter(id=doc.category_id).exists())
+
+
 @login_required
 def data_documents(request):
     user = request.user
-    topic_id = request.GET.get('topic')
+    topic_id = request.GET.get('topic') if (request.GET.get('topic') or '').isdigit() else None
+    query = (request.GET.get('q') or '').strip()
 
     # Base topics
     base_topics_qs = Topic.objects.prefetch_related('categories')
 
-    if user.is_category_manager and user.is_category_manager:
+    if user.is_category_manager and not user.is_superuser:
         assigned_category_ids = CategoryAssignment.objects.filter(
             manager=user
         ).values_list('category_id', flat=True)
@@ -1224,66 +1286,102 @@ def data_documents(request):
         categories_qs = Category.objects.filter(
             id__in=assigned_category_ids
         ).select_related('topic')
-        if topic_id:
-            categories_qs = categories_qs.filter(topic_id=topic_id)
     else:
         topics_qs = base_topics_qs
         categories_qs = Category.objects.select_related('topic')
-        if topic_id:
-            categories_qs = categories_qs.filter(topic_id=topic_id)
+    if topic_id:
+        categories_qs = categories_qs.filter(topic_id=topic_id)
 
-    documents_qs = Document.objects.filter(category__in=categories_qs)
+    if user.is_superuser:
+        documents_qs = Document.objects.all()      # including documents filed under no category
+    else:
+        documents_qs = Document.objects.filter(category__in=categories_qs)
+    total = documents_qs.count() if not topic_id else None
     if topic_id:
         documents_qs = documents_qs.filter(topic_id=topic_id)
+    if query:
+        documents_qs = documents_qs.filter(
+            Q(title_ENG__icontains=query) | Q(title_AMH__icontains=query)
+            | Q(category__name_ENG__icontains=query) | Q(document_category__name_ENG__icontains=query)
+        )
+    documents_qs = documents_qs.select_related('topic', 'category', 'document_category').order_by('-id')
+
+    mine = _document_categories(user)
+    my_ids = None if mine is None else set(mine.values_list('id', flat=True))
+    paginator = Paginator(documents_qs, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    for doc in page_obj:
+        doc.can_edit = my_ids is None or doc.category_id in my_ids
+        name = doc.file.name.rsplit('/', 1)[-1] if doc.file else ''
+        doc.extension = name.rsplit('.', 1)[-1].upper()[:5] if '.' in name else ''
 
     context = {
         'topics': topics_qs,
         'categories': categories_qs,
         'category_count': categories_qs.count(),
         'selected_topic': int(topic_id) if topic_id else None,
-        'documents': documents_qs.order_by('-id'),
+        'documents': page_obj,
+        'page_obj': page_obj,
+        'paginator': paginator,
+        'query': query,
+        'filters': '&'.join(f'{k}={v}' for k, v in (('q', query), ('topic', topic_id)) if v),
+        'total_count': total if total is not None else paginator.count,
+        'can_add': mine is None or mine.exists(),
     }
     return render(request, 'data_management/documents.html', context)
 
 
+def _document_form(request, doc=None):
+    """Add or change a document, in the modal or on a page of its own. An administrator files anywhere;
+    a category manager or importer only under the categories assigned to them, and an importer's
+    document waits for a manager to mark it verified."""
+    user = request.user
+    mine = _document_categories(user)
+    if mine is not None and not mine.exists():
+        raise PermissionDenied("Only administrators, category managers and data importers can file documents.")
+    if doc is not None and not _can_change_document(user, doc, mine):
+        raise PermissionDenied("This document is filed under a category that is not assigned to you.")
+
+    form = DocumentForm(request.POST or None, request.FILES or None, instance=doc)
+    labels = {'title_ENG': 'Title', 'title_AMH': 'Title in Amharic', 'document_category': 'Document group', 'file_type': 'Kind of file', 'is_verified': 'Verified'}
+    for name, label in labels.items():
+        form.fields[name].label = label
+    form.fields['is_verified'].help_text = 'Checked and ready for others to use.'
+    form.fields['category'].queryset = (Category.objects.filter(is_deleted=False) if mine is None else mine).select_related('topic').order_by('topic__title_ENG', 'name_ENG')
+    form.fields['category'].label_from_instance = lambda c: f'{c.name_ENG} ({c.topic.title_ENG})' if c.topic else c.name_ENG
+    if mine is not None:
+        form.fields['category'].required = True        # outside their categories they could not open it again
+        form.fields['topic'].queryset = Topic.objects.filter(categories__in=mine).distinct()
+    if not (user.is_superuser or user.is_category_manager):
+        del form.fields['is_verified']
+
+    def save(form):
+        document = form.save(commit=False)
+        if 'is_verified' not in form.fields and doc is None:
+            document.is_verified = False
+        if document.category_id and not document.topic_id:
+            document.topic_id = document.category.topic_id
+        document.save()
+        return document
+
+    return _pf_modal_form(
+        request, form,
+        heading='Edit document' if doc else 'Add a document',
+        subheading=doc.title_ENG if doc else 'Upload a file and say where it belongs, so others can find it.',
+        submit_label='Save changes' if doc else 'Add document',
+        back_url=reverse('data_documents'),
+        save=save,
+    )
+
 
 @login_required
 def add_document(request):
-    if request.method == 'POST':
-        form = DocumentForm(request.POST, request.FILES)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Document added successfully.")
-            return redirect('data_documents')
-        else:
-            messages.error(request, "Please correct the errors below.")
-    else:
-        form = DocumentForm()
-    
-    return render(request, 'data_management/add_document.html', {
-        'form': form
-    })
+    return _document_form(request)
 
 
 @login_required
 def edit_document(request, doc_id):
-    doc = get_object_or_404(Document, id=doc_id)
-
-    if request.method == 'POST':
-        form = DocumentForm(request.POST, request.FILES, instance=doc)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Document updated successfully.")
-            return redirect('data_documents')
-        else:
-            messages.error(request, "Please correct the errors below.")
-    else:
-        form = DocumentForm(instance=doc)
-    
-    return render(request, 'data_management/edit_document.html', {
-        'form': form,
-        'doc': doc
-    })
+    return _document_form(request, get_object_or_404(Document, id=doc_id))
 
 
 
@@ -1311,6 +1409,13 @@ def _manageable_users(user):
     if user.is_category_manager:
         return CustomUser.objects.filter(manager=user, is_importer=True)
     raise PermissionDenied("Only administrators and category managers can manage users.")
+
+
+def _random_password():
+    """A password for a new account or a reset: 14 characters, without the look-alikes (0/O, 1/l/I)."""
+    import secrets
+    alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    return ''.join(secrets.choice(alphabet) for _ in range(14))
 
 
 def _assignable_categories(user):
@@ -1404,6 +1509,7 @@ def manage_user_form(request, user_id=None):
 
     if request.method == 'POST' and form.is_valid():
         data = form.cleaned_data
+        new_password = None
         with transaction.atomic():
             if instance:
                 target = instance
@@ -1412,15 +1518,16 @@ def manage_user_form(request, user_id=None):
                     target.is_active = data['is_active']
                 target.save()
             else:
-                # A new account starts with the standard first-time password, as before.
-                base = data['email'].split('@')[0][:140] or 'user'
+                # A new account gets a password of its own, shown once to whoever created it.
+                new_password = _random_password()
+                base =data['email'].split('@')[0][:140] or 'user'
                 username, n = base, 1
                 while CustomUser.objects.filter(username=username).exists():
                     n += 1
                     username = f'{base}{n}'
                 target = CustomUser.objects.create_user(
                     username=username, email=data['email'], first_name=data['first_name'], last_name=data['last_name'],
-                    password='mopd@1234',
+                    password=new_password,
                 )
                 if not user.is_superuser:
                     target.is_importer = True
@@ -1446,9 +1553,26 @@ def manage_user_form(request, user_id=None):
             if 'projects' in form.fields:
                 target.managed_projects.set(data['projects'])
 
+            if instance and data.get('reset_password'):
+                new_password = _random_password()
+                target.set_password(new_password)
+                target.last_reset_password = timezone.now()
+                target.save(update_fields=['password', 'last_reset_password'])
+
         name = target.get_full_name() or target.email
         if in_modal:
-            return JsonResponse({'ok': True, 'title': name})
+            reply = {'ok': True, 'title': name}
+            if new_password:
+                # Shown once in the modal and never stored anywhere readable.
+                reply['secret'] = {
+                    'heading': f'Password for {name}',
+                    'text': f'Give this to them yourself. It is shown only now. They sign in with {target.email} and can change it under Edit Profile.',
+                    'value': new_password,
+                }
+            return JsonResponse(reply)
+        if new_password:
+            messages.success(request, f"User {name} saved. Their password is {new_password} (shown only now).")
+            return redirect('user_management_dashboard')
         messages.success(request, f"User {name} saved successfully.")
         return redirect('user_management_dashboard')
 
@@ -1474,28 +1598,51 @@ def manage_user_form(request, user_id=None):
 def edit_profile(request):
     user = request.user
 
-    if request.method == 'POST':
-        user.first_name = request.POST.get('first_name')
-        user.last_name = request.POST.get('last_name')
-        user.email = request.POST.get('email')
+    # Two forms on one page, told apart by `action`: who you are, and your password. Each saves on its own,
+    # so a mistake in one never blocks the other. The password form is Django's own, with its validators.
+    from django.contrib.auth.forms import PasswordChangeForm
+    from django.core.validators import validate_email
+    from django.core.exceptions import ValidationError
 
-        password = request.POST.get('password')
-        confirm_password = request.POST.get('confirm_password')
+    action = request.POST.get('action') if request.method == 'POST' else ''
+    profile = {'first_name': user.first_name, 'last_name': user.last_name, 'email': user.email}
+    profile_errors = {}
+    password_form = PasswordChangeForm(user, request.POST if action == 'password' else None)
+    for field in password_form.fields.values():
+        field.widget.attrs.pop('autofocus', None)
 
-        if password:
-            if password != confirm_password:
-                messages.error(request, "Passwords do not match.")
-                return redirect('edit_profile')
-            user.set_password(password)
-            update_session_auth_hash(request, user)  # keeps user logged in
-
-        user.save()
-        messages.success(request, "Profile updated successfully.")
-        return redirect('user_management_dashboard')
+    if action == 'profile':
+        profile = {key: (request.POST.get(key) or '').strip() for key in profile}
+        if not profile['first_name']:
+            profile_errors['first_name'] = 'Enter your first name.'
+        if not profile['last_name']:
+            profile_errors['last_name'] = 'Enter your last name.'
+        try:
+            validate_email(profile['email'])
+        except ValidationError:
+            profile_errors['email'] = 'Enter a valid email address.'
+        else:
+            if CustomUser.objects.filter(email__iexact=profile['email']).exclude(pk=user.pk).exists():
+                profile_errors['email'] = 'Another account already uses this email.'
+        if not profile_errors:
+            user.first_name, user.last_name, user.email = profile['first_name'], profile['last_name'], profile['email']
+            user.save(update_fields=['first_name', 'last_name', 'email'])
+            messages.success(request, "Profile saved.")
+            return redirect('edit_profile')
+    elif action == 'password' and password_form.is_valid():
+        password_form.save()
+        update_session_auth_hash(request, user)  # keeps user logged in
+        messages.success(request, "Password changed.")
+        return redirect('edit_profile')
 
     return render(request, 'data_management/edit_profile.html', {
-        'user_obj': user
-    })
+        'user_obj': user,
+        'profile': profile,
+        'profile_errors': profile_errors,
+        'password_form': password_form,
+        'role_name': 'Administrator' if user.is_superuser else 'Category manager' if user.is_category_manager
+        else 'Data importer' if user.is_importer else 'Project manager' if user.is_project_manager else 'Viewer',
+    }, status=422 if profile_errors or (action == 'password' and password_form.errors) else 200)
 
 
 
@@ -1512,12 +1659,9 @@ def audit_log_view(request):
     # Use select_related for better performance
     # Note: We filter by actor to ensure we only show actions by importers/managers
     # For delete actions, the actor should be captured by AuditlogMiddleware
-    logs = LogEntry.objects.select_related('actor', 'content_type').filter(
-        Q(actor__is_importer=True) | Q(actor__is_category_manager=True)
-    )
-    
-    # Order by most recent first
-    logs = logs.order_by('-timestamp').distinct()
+    from . import audit_display
+    # Everyone's actions are shown, administrators' included: a log that leaves some people out is not a log.
+    logs = LogEntry.objects.select_related('actor', 'content_type').order_by('-timestamp')
     
     # Get filter parameters
     action_type = request.GET.get('action', '')
@@ -1526,13 +1670,15 @@ def audit_log_view(request):
     model_name = request.GET.get('model', '')
     
     # Apply filters
-    if action_type:
+    if action_type in ('0', '1', '2'):
         logs = logs.filter(action=action_type)
     if user_type == 'importer':
         logs = logs.filter(actor__is_importer=True)
     elif user_type == 'manager':
         logs = logs.filter(actor__is_category_manager=True)
-    if user_id:
+    elif user_type == 'admin':
+        logs = logs.filter(actor__is_superuser=True)
+    if user_id.isdigit():
         logs = logs.filter(actor_id=user_id)
     if model_name:
         logs = logs.filter(content_type__model=model_name.lower())
@@ -1549,13 +1695,16 @@ def audit_log_view(request):
             'log': log,
             'context': get_action_context(log),
             'field_changes': get_field_changes_summary(log),
-            'related_object': get_related_object_info(log)
+            'related_object': get_related_object_info(log),
+            'record': audit_display.record_label(log.content_type.model),
         }
+        log_data['changes'], log_data['more_changes'] = audit_display.changes(log)
         enriched_logs.append(log_data)
     
     # Get all importers and managers for filter dropdown
     importers = CustomUser.objects.filter(is_importer=True).order_by('email')
     managers = CustomUser.objects.filter(is_category_manager=True).order_by('email')
+    people = CustomUser.objects.filter(id__in=LogEntry.objects.exclude(actor=None).values('actor_id').distinct()).order_by('first_name', 'last_name', 'email')
     
     # Get model names for filter
     model_names = ['Indicator', 'AnnualData', 'MonthData', 'QuarterData', 'KPIRecord']
@@ -1592,6 +1741,9 @@ def audit_log_view(request):
         'user_type': user_type,
         'user_id': user_id,
         'model_name': model_name,
+        'people': people,
+        'records': [(name, audit_display.record_label(name)) for name in model_names],
+        'filters': '&'.join(f'{k}={v}' for k, v in (('action', action_type), ('user_type', user_type), ('user', user_id), ('model', model_name)) if v),
         'topics': topics,  # Add topics for navigation
     }
 
@@ -1625,37 +1777,82 @@ def default_subproject_content(empty_rows=SUBPROJECT_DEFAULT_ROWS):
     return json.dumps(content)
 
 
+def _pf_modal_form(request, form, *, heading, subheading, submit_label, back_url, save=None):
+    """_modal_form for lists whose address takes arguments: `back_url` is a path, not a URL name, and
+    `save` may finish the record itself (it is given the valid form and returns what was saved)."""
+    in_modal = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    if request.method == 'POST' and form.is_valid():
+        saved = save(form) if save else form.save()
+        title = getattr(saved, 'title_ENG', None) or str(saved)
+        if in_modal:
+            return JsonResponse({'ok': True, 'title': title})
+        messages.success(request, f'Saved: {title}')
+        return redirect(back_url)
+    context = {
+        'form': form, 'heading': heading, 'subheading': subheading, 'submit_label': submit_label,
+        'action': request.path, 'list_url': back_url,
+    }
+    if in_modal:
+        return render(request, 'data_management/_modal_form.html', context, status=422 if form.is_bound else 200)
+    return render(request, 'data_management/form_page.html', context)
+
+
+def _project_form_labels(form):
+    labels = {'title_ENG': 'Name', 'title_AMH': 'Name in Amharic', 'image': 'Picture', 'image_icons': 'Icon'}
+    for name, label in labels.items():
+        if name in form.fields:
+            form.fields[name].label = label
+    if 'description' in form.fields:
+        form.fields['description'].widget.attrs['rows'] = 4
+    return form
+
+
+def _record_progress(sub_project):
+    """How much of a sub-project's record is filled in: (filled, fields), counting only the fields
+    typed on its page (Name, Pictures and Description come from the sub-project itself)."""
+    try:
+        content = json.loads(sub_project.content) if isinstance(sub_project.content, str) else (sub_project.content or [])
+        headers, row = content[0], (content[1] if len(content) > 1 else [])
+    except (ValueError, TypeError, IndexError, KeyError):
+        return 0, 0
+    own = [i for i, h in enumerate(headers) if h not in ('Name', 'Pictures', 'Description')]
+    return sum(1 for i in own if i < len(row) and str(row[i] or '').strip()), len(own)
+
+
 @login_required
 @user_passes_test(can_access_projects_section, login_url='/data-management/')
 def projects(request):
+    query = (request.GET.get('q') or '').strip()
     # Only real projects (not initiatives) are listed here.
-    projects = ProjectInitiatives.objects.filter(is_initiative=False).order_by('title_ENG')
+    projects = ProjectInitiatives.objects.filter(is_initiative=False)
     # Full-access users see all; assigned category managers see only theirs.
-    if not (request.user.is_superuser or request.user.is_project_manager):
+    full_access = request.user.is_superuser or request.user.is_project_manager
+    if not full_access:
         projects = projects.filter(managers=request.user)
+    total = projects.count()
+    if query:
+        projects = projects.filter(Q(title_ENG__icontains=query) | Q(title_AMH__icontains=query) | Q(description__icontains=query))
+    projects = projects.annotate(sub_count=Count('sub_projects', distinct=True)).prefetch_related('managers').order_by('title_ENG')
     return render(request, 'data_management/projects.html', {
         "projects": projects,
+        "total_count": total,
+        "query": query,
+        "can_manage": full_access,
     })
 
 @login_required
 @user_passes_test(is_project_manager, login_url='/data-management/')
 def manage_project(request, pk=None):
-    # If pk is provided, we are editing; otherwise, adding.
-    project = get_object_or_404(ProjectInitiatives, pk=pk) if pk else None
-
-    if request.method == 'POST':
-        form = ProjectInitiativesForm(request.POST, request.FILES, instance=project)
-        if form.is_valid():
-            form.save()
-            messages.success(request,'Project add successfully.')
-            return redirect('projects_data_management')
-    else:
-        form = ProjectInitiativesForm(instance=project)
-
-    return render(request, 'data_management/project_form.html', {
-        'form': form,
-        'project': project
-    })
+    # If pk is provided, we are editing; otherwise, adding. Initiatives are not managed here.
+    project = get_object_or_404(ProjectInitiatives, pk=pk, is_initiative=False) if pk else None
+    form = _project_form_labels(ProjectInitiativesForm(request.POST or None, request.FILES or None, instance=project))
+    return _pf_modal_form(
+        request, form,
+        heading='Edit project' if project else 'New project',
+        subheading=project.title_ENG if project else 'A project holds the sub-projects whose progress is reported.',
+        submit_label='Save changes' if project else 'Create project',
+        back_url=reverse('projects_data_management'),
+    )
 
 
 @login_required
@@ -1673,14 +1870,22 @@ def sub_projects(request , id):
             sub_project.content = default_subproject_content()
             sub_project.save()  # Save the new project
             return redirect('sub_projects_data_management' , id=id)  # Redirect to the list of projects after saving
-    else:
-        form = SubProjectForm()
-    projects = SubProject.objects.filter(project__id=id)
-    form = SubProjectForm()
+    query = (request.GET.get('q') or '').strip()
+    projects = SubProject.objects.filter(project__id=id).order_by('title_ENG')
+    total = projects.count()
+    if query:
+        projects = projects.filter(Q(title_ENG__icontains=query) | Q(title_AMH__icontains=query) | Q(description__icontains=query))
+    projects = list(projects)
+    for sub in projects:
+        sub.filled, sub.fields = _record_progress(sub)
+        sub.filled_percent = round(100 * sub.filled / sub.fields) if sub.fields else 0
     context = {
         "parent_project" : parent_project,
         "projects" : projects,
-        "form" : form
+        "total_count": total,
+        "query": query,
+        "can_manage": is_project_manager(request.user),
+        "form" : SubProjectForm(),
     }
     return render(request , 'data_management/sub_projects.html' , context)
 
@@ -1689,46 +1894,36 @@ def sub_projects(request , id):
 def manage_sub_project(request, parent_id, pk=None):
     parent_project = get_object_or_404(ProjectInitiatives, id=parent_id)
     if not user_can_fill_project(request.user, parent_project):
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            raise PermissionDenied("You are not assigned to this project.")
         messages.error(request, "You are not assigned to this project.")
         return redirect('projects_data_management')
-    sub_project = get_object_or_404(SubProject, pk=pk) if pk else None
+    # A sub-project is reached only through its own project, so nobody edits another project's by its number.
+    sub_project = get_object_or_404(SubProject, pk=pk, project=parent_project) if pk else None
 
-    # --- Standard headers + blank rows seeded on creation ---
-    default_headers = SUBPROJECT_HEADERS
-    default_content = json.loads(default_subproject_content())  # headers + blank rows
+    # Editing also offers the picture and icon; a new one is seeded with the standard record.
+    form_class = SubProjectDetailForm if sub_project else SubProjectForm
+    form = _project_form_labels(form_class(request.POST or None, request.FILES or None, instance=sub_project))
 
-    if request.method == 'POST':
-        form = SubProjectForm(request.POST, instance=sub_project)
-        if form.is_valid():
-            instance = form.save(commit=False)
-            instance.project = parent_project
+    def save(form):
+        instance = form.save(commit=False)
+        instance.project = parent_project
+        if not sub_project:
+            instance.content = default_subproject_content()
+        instance.save()
+        return instance
 
-            # --- Initialize content with headers + blank rows when creating new ---
-            if not sub_project:
-                instance.content = default_subproject_content()
-
-            instance.save()
-            messages.success(request, 'Sub-project saved successfully.')
-            return redirect('sub_projects_data_management', id=parent_id)
-    else:
-        form = SubProjectForm(instance=sub_project)
-
-    # --- Send content to template for Handsontable ---
-    if sub_project and sub_project.content:
-        try:
-            table_data = json.loads(sub_project.content)
-        except Exception:
-            table_data = default_content
-    else:
-        table_data = default_content
-
-    return render(request, 'data_management/sub_project_form.html', {
-        'form': form,
-        'parent_project': parent_project,
-        'sub_project': sub_project,
-        'table_headers': default_headers,
-        'table_data': json.dumps(table_data),
-    })
+    back = request.GET.get('next') or ''
+    if not (back.startswith('/') and not back.startswith('//')):
+        back = reverse('sub_projects_data_management', args=[parent_id])
+    return _pf_modal_form(
+        request, form,
+        heading='Edit sub-project' if sub_project else 'New sub-project',
+        subheading=sub_project.title_ENG if sub_project else f'Under {parent_project.title_ENG}. Its record opens ready to fill in.',
+        submit_label='Save changes' if sub_project else 'Create sub-project',
+        back_url=back,
+        save=save,
+    )
 
 
 
@@ -1765,6 +1960,7 @@ def sub_project_detail(request, id):
 
     context = {
         "projects": json.dumps(projects_json),
+        "projects_data": projects_json,
         "project" : project,
         "field_form": SubProjectDetailForm(instance=project),
     }
