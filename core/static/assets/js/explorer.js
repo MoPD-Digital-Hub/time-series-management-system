@@ -55,6 +55,9 @@
             var on = cat.querySelectorAll('.ex-ind-box:checked').length;
             all.checked = on > 0 && on === inds.length;
             all.indeterminate = on > 0 && on < inds.length;
+            var count = cat.querySelector('.ex-cat-count');
+            count.textContent = on ? on + ' of ' + inds.length : inds.length;
+            count.classList.toggle('has-picked', on > 0);
         });
         var n = selected.length;
         countEl.textContent = n ? n + ' indicator' + (n === 1 ? '' : 's') + ' selected' : 'No indicators selected';
@@ -114,6 +117,7 @@
                     catHit = catHit || hit;
                 });
                 cat.hidden = !catHit;
+                if (q && catHit) cat.open = true;          // a search shows its matches without more clicks
                 topicHit = topicHit || catHit;
             });
             topic.hidden = !topicHit;
@@ -163,7 +167,7 @@
     function load() {
         var mine = ++request;
         if (!selected.length) {
-            show('empty', 'Nothing to show yet', "Tick one or more indicators in the list. Tick a category's box to add everything in it.");
+            show('empty', 'Nothing to show yet', "Open a category and tick its indicators, or tick the category's box to add everything in it.");
             return;
         }
         results.classList.add('is-loading');
@@ -285,10 +289,10 @@
         mode = params.get('mode');
         root.querySelector('input[name="ex-mode"][value="' + mode + '"]').checked = true;
     }
-    // Open the topics that hold a ticked indicator.
+    // Open the topics and categories that hold a ticked indicator.
     selected.forEach(function (id) {
         var b = root.querySelector('.ex-ind-box[value="' + id + '"]');
-        if (b) b.closest('.ex-topic').open = true;
+        if (b) { b.closest('.ex-topic').open = true; b.closest('.ex-cat').open = true; }
     });
     syncBoxes();
     load();

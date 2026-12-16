@@ -39,26 +39,28 @@ Behaviour: static/assets/js/explorer.js. Styles: static/assets/css/explorer.css.
                 </summary>
                 {% for cat in cats %}
                 {% if cat.indicators.all %}
-                <fieldset class="ex-cat">
-                    <legend>
-                        <label>
-                            <input type="checkbox" class="ex-cat-all" aria-label="Select every indicator in {{ cat.name_ENG }}">
-                            <span>{{ cat.name_ENG }}</span>
+                <details class="ex-cat">
+                    <summary>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                        <input type="checkbox" class="ex-cat-all" aria-label="Select every indicator in {{ cat.name_ENG }}">
+                        <span class="ex-cat-name">{{ cat.name_ENG }}</span>
+                        <span class="ex-cat-count" data-total="{{ cat.indicators.all|length }}">{{ cat.indicators.all|length }}</span>
+                    </summary>
+                    <div class="ex-cat-list" role="group" aria-label="{{ cat.name_ENG }}">
+                        {% for ind in cat.indicators.all %}
+                        <label class="ex-ind">
+                            <input type="checkbox" class="ex-ind-box" value="{{ ind.id }}"
+                                   data-title="{{ ind.title_ENG }}" data-code="{{ ind.code|default:'' }}"
+                                   data-category="{{ cat.name_ENG }}"
+                                   data-unit-annual="{{ ind.measurement_units|default:'' }}"
+                                   data-unit-quarterly="{{ ind.measurement_units_quarter|default:'' }}"
+                                   data-unit-monthly="{{ ind.measurement_units_month|default:'' }}">
+                            <span class="ex-ind-name">{{ ind.title_ENG }}</span>
+                            {% if ind.code %}<span class="ex-ind-code">{{ ind.code }}</span>{% endif %}
                         </label>
-                    </legend>
-                    {% for ind in cat.indicators.all %}
-                    <label class="ex-ind">
-                        <input type="checkbox" class="ex-ind-box" value="{{ ind.id }}"
-                               data-title="{{ ind.title_ENG }}" data-code="{{ ind.code|default:'' }}"
-                               data-category="{{ cat.name_ENG }}"
-                               data-unit-annual="{{ ind.measurement_units|default:'' }}"
-                               data-unit-quarterly="{{ ind.measurement_units_quarter|default:'' }}"
-                               data-unit-monthly="{{ ind.measurement_units_month|default:'' }}">
-                        <span class="ex-ind-name">{{ ind.title_ENG }}</span>
-                        {% if ind.code %}<span class="ex-ind-code">{{ ind.code }}</span>{% endif %}
-                    </label>
-                    {% endfor %}
-                </fieldset>
+                        {% endfor %}
+                    </div>
+                </details>
                 {% endif %}
                 {% endfor %}
             </details>
@@ -89,7 +91,7 @@ Behaviour: static/assets/js/explorer.js. Styles: static/assets/css/explorer.css.
 
         <div class="ex-empty" id="ex-empty">
             <strong>Nothing to show yet</strong>
-            <span>Tick one or more indicators in the list. Tick a category's box to add everything in it.</span>
+            <span>Open a category and tick its indicators, or tick the category's box to add everything in it.</span>
         </div>
         <div class="ex-table-wrap" id="ex-table-wrap" hidden tabindex="0" role="region" aria-label="Indicator values, scrollable">
             <table class="ex-table" id="ex-table"></table>
