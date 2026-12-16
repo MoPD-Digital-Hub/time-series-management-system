@@ -3,171 +3,149 @@
 <html lang="en">
 <head>
     {% include 'base/common/head.html' %}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-    
-    <style>
-        :root { --mopd-blue: #3f8cff; --mopd-bg: #f4f7fa; }
-        body { background-color: var(--mopd-bg); font-family: 'Inter', sans-serif; }
-        
-        .card { border: none; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); }
-        .stat-card { border-left: 5px solid var(--mopd-blue); }
-        
-        /* User Table Styling */
-        .user-row { transition: 0.2s; cursor: pointer; }
-        .user-row:hover { background-color: #f8fbff !important; }
-        .avatar-circle {
-            width: 40px; height: 40px; border-radius: 10px;
-            background: rgba(63, 140, 255, 0.1); color: var(--mopd-blue);
-            display: flex; align-items: center; justify-content: center; font-weight: 700;
-        }
-        
-        /* Category Pills */
-        .cat-badge {
-            background: #edf2f7; color: #4a5568; padding: 3px 10px;
-            border-radius: 6px; font-size: 0.75rem; font-weight: 500;
-            display: inline-block; margin: 2px;
-        }
-        
-        /* Sidebar Tree */
-        .topic-node { font-weight: 700; font-size: 0.85rem; color: #2d3748; padding: 10px; background: #fff; border-radius: 8px; margin-bottom: 8px; border: 1px solid #e2e8f0; }
-        .category-node { font-size: 0.8rem; color: #718096; padding: 4px 0 4px 25px; border-left: 1px dashed #cbd5e0; margin-left: 12px; }
-    </style>
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/users.css' %}?v=3">
+    <script src="{% static 'assets/js/modal_form.js' %}?v=3" defer></script>
 </head>
 
 <body>
-{% include 'data_management/common/nav.html' %}
-{% include 'data_management/common/header.html' %}
+    {% include 'data_management/common/nav.html' %}
+    {% include 'data_management/common/header.html' %}
 
-{% include 'data_management/common/messages.html' %}
+    <div class="pc-container">
+        <div class="pc-content ts-page">
 
-<div class="pc-container">
-    <div class="pc-content">
-
-        <div class="row align-items-center mb-4">
-            <div class="col-md-7">
-                <h3 class="fw-bold text-dark">User Management</h3>
-                <p class="text-muted small mb-0">Hierarchy Level: <strong>{{ role_label }}</strong></p>
-            </div>
-            <div class="col-md-5 text-md-end mt-3 mt-md-0">
-                <a href="{% url 'user_add' %}" class="btn btn-primary shadow-sm px-4">
-                    <i class="ti ti-user-plus me-2"></i> Add New {{ role_label|slice:":-1" }}
-                </a>
-                <a href="{% url 'edit_profile'  %}" 
-                    class="btn btn-outline-secondary shadow-sm px-4 ms-2">
-                        <i class="ti ti-user-edit me-2"></i> Edit My Profile
+            <div class="lp-head">
+                <div>
+                    <h1>User Management</h1>
+                    <p>{% if request.user.is_superuser %}{{ total }} account{{ total|pluralize }}. Administrators run the system; category managers answer for their categories; data importers enter figures for them.{% else %}{{ total }} data importer{{ total|pluralize }} report{{ total|pluralize:"s," }} to you and enter figures for your categories.{% endif %}</p>
+                </div>
+                <a href="{% url 'user_add' %}" class="lp-btn is-primary" data-modal-form>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Add {{ adds }}
                 </a>
             </div>
-        </div>
 
-        <div class="row g-4 mb-4">
-            <div class="col-md-3">
-                <div class="card stat-card p-3 h-100">
-                    <small class="text-muted fw-bold text-uppercase" style="font-size: 0.65rem;">Active Staff</small>
-                    <h3 class="fw-bold mb-0 mt-1">{{ stats.total_users }}</h3>
-                </div>
-            </div>
-            {% if request.user.is_superuser %}
-            <div class="col-md-3">
-                <div class="card p-3 h-100 border-left border-success" style="border-left: 5px solid #28c76f;">
-                    <small class="text-muted fw-bold text-uppercase" style="font-size: 0.65rem;">Managers</small>
-                    <h3 class="fw-bold mb-0 mt-1">{{ stats.managers }}</h3>
-                </div>
-            </div>
-            {% else %}
-            <div class="col-md-3">
-                <div class="card p-3 h-100 border-left border-success" style="border-left: 5px solid #28c76f;">
-                    <small class="text-muted fw-bold text-uppercase" style="font-size: 0.65rem;">Managed Categories</small>
-                    <h3 class="fw-bold mb-0 mt-1">{{ stats.my_cats }}</h3>
-                </div>
-            </div>
+            {% if uncovered %}
+            <details class="um-gap">
+                <summary>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.300 3.900 2.500 17.500A2 2 0 0 0 4.200 20.500h15.600a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"/></svg>
+                    <strong>{{ uncovered|length }} categor{{ uncovered|length|pluralize:"y has,ies have" }} no manager</strong>
+                    <span>Nobody answers for {{ uncovered|length|pluralize:"its,their" }} data yet.</span>
+                    <em>Show</em>
+                </summary>
+                <ul>
+                    {% for cat in uncovered %}<li>{{ cat.name_ENG }}<small>{{ cat.topic.title_ENG|default:"No topic" }}</small></li>{% endfor %}
+                </ul>
+                <p>Open a category manager with the pencil and add the category to them.</p>
+            </details>
             {% endif %}
-        </div>
 
-        <div class="row">
-            <div class="col-lg-8">
-                <div class="card shadow-sm h-100">
-                    <div class="card-header bg-white border-0 pt-4 px-4">
-                        <h5 class="fw-bold">Staff Directory</h5>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="table align-middle mb-0">
-                            <thead class="bg-light">
-                                <tr style="font-size: 0.75rem; text-transform: uppercase; color: #718096;">
-                                    <th class="ps-4">Profile</th>
-                                    <th>Access Coverage</th>
-                                    <th class="text-center">Status</th>
-                                    <th class="text-end pe-4">Manage</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for u in users %}
-                                <tr class="user-row">
-                                    <td class="ps-4 py-3">
-                                        <div class="d-flex align-items-center">
-                                            <div class="avatar-circle me-3">
-                                                {{ u.first_name|slice:":1" }}{{ u.last_name|slice:":1" }}
-                                            </div>
-                                            <div>
-                                                <div class="fw-bold text-dark" style="font-size: 0.9rem;">{{ u.get_full_name }}</div>
-                                                <div class="text-muted" style="font-size: 0.75rem;">{{ u.email }}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex flex-wrap">
-                                            {% for assignment in u.managed_categories.all %}
-                                                <span class="cat-badge">{{ assignment.category.name_ENG }}</span>
-                                            {% empty %}
-                                                <span class="text-muted italic small">No categories assigned</span>
-                                            {% endfor %}
-                                        </div>
-                                    </td>
-                                    <td class="text-center">
-                                        {% if u.is_active %}
-                                            <span class="badge rounded-pill bg-light-success text-success px-3">Active</span>
-                                        {% else %}
-                                            <span class="badge rounded-pill bg-light-secondary text-muted px-3">Inactive</span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="text-end pe-4">
-                                        <a href="{% url 'user_edit' u.id %}" class="btn btn-sm btn-white border shadow-sm">
-                                            <i class="ti ti-edit text-primary"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-lg-4">
-                <div class="card p-4">
-                    <h6 class="fw-bold mb-3"><i class="ti ti-binary-tree me-2"></i>Organization Tree</h6>
-                    <div class="overflow-auto" style="max-height: 500px;">
-                        {% for topic in all_topics %}
-                        <div class="mb-3">
-                            <div class="topic-node d-flex justify-content-between">
-                                <span>{{ topic.title_ENG }}</span>
-                                <span class="badge bg-light text-dark">{{ topic.categories.count }}</span>
-                            </div>
-                            {% for cat in topic.categories.all %}
-                                <div class="category-node">
-                                    <i class="ti ti-corner-down-right me-1"></i> {{ cat.name_ENG }}
-                                </div>
-                            {% endfor %}
-                        </div>
+            <div class="lp-panel">
+                <div class="um-bar">
+                    {% if tabs|length > 1 %}
+                    <nav class="um-tabs" aria-label="Filter by role">
+                        {% for tab in tabs %}
+                        <a href="?{% if query %}q={{ query|urlencode }}{% if tab.key %}&amp;{% endif %}{% endif %}{% if tab.key %}role={{ tab.key }}{% endif %}" {% if tab.key == role %}aria-current="true"{% endif %}>{{ tab.label }} <span>{{ tab.count }}</span></a>
                         {% endfor %}
-                    </div>
+                    </nav>
+                    {% endif %}
+                    <form method="get" class="um-search" role="search">
+                        {% if role %}<input type="hidden" name="role" value="{{ role }}">{% endif %}
+                        <div class="lp-search">
+                            <label class="visually-hidden" for="um-q">Search users</label>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                            <input type="search" id="um-q" name="q" value="{{ query }}" placeholder="Search by name, email or category" autocomplete="off">
+                        </div>
+                        {% if query %}<a href="?{% if role %}role={{ role }}{% endif %}" class="lp-clear">Clear</a>{% endif %}
+                    </form>
                 </div>
+
+                {% if people %}
+                <div class="lp-table-wrap">
+                    <table class="lp-table um-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Person</th>
+                                <th scope="col">Role</th>
+                                <th scope="col" class="hide-narrow">Categories</th>
+                                <th scope="col" class="hide-narrow">Last signed in</th>
+                                <th scope="col">Status</th>
+                                <th scope="col"><span class="visually-hidden">Edit</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for person in people %}
+                            <tr{% if not person.is_active %} class="is-off"{% endif %}>
+                                <td>
+                                    <div class="um-person">
+                                        <span class="um-avatar" aria-hidden="true">{{ person.initials }}</span>
+                                        <div>
+                                            <strong>{{ person.get_full_name|default:person.email }}{% if person.is_self %}<span class="lp-tag">You</span>{% endif %}</strong>
+                                            <span class="lp-sub">{{ person.email }}</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% for label in person.roles %}<span class="um-role">{{ label }}</span>{% empty %}<span class="lp-sub">No role</span>{% endfor %}
+                                    {% if person.manager and request.user.is_superuser %}<span class="lp-sub">Reports to {{ person.manager.get_full_name|default:person.manager.email }}</span>{% endif %}
+                                </td>
+                                <td class="hide-narrow">
+                                    {% if person.is_superuser %}
+                                    <span class="lp-sub">All categories</span>
+                                    {% elif person.category_names %}
+                                    <div class="um-cats" title="{{ person.all_categories }}">
+                                        {% for name in person.category_names %}<span>{{ name }}</span>{% endfor %}
+                                        {% if person.more_categories %}<span class="is-more">+{{ person.more_categories }} more</span>{% endif %}
+                                    </div>
+                                    {% else %}
+                                    <span class="lp-state wait">None assigned</span>
+                                    {% endif %}
+                                </td>
+                                <td class="hide-narrow um-when">{% if person.last_login %}<time datetime="{{ person.last_login|date:'c' }}" title="{{ person.last_login|date:'j M Y, H:i' }}">{{ person.last_login|timesince }} ago</time>{% else %}<span class="lp-sub">Never</span>{% endif %}</td>
+                                <td>{% if person.is_active %}<span class="um-status is-on">Active</span>{% else %}<span class="um-status">Deactivated</span>{% endif %}</td>
+                                <td class="num">
+                                    <span class="lp-actions"><a href="{% url 'user_edit' person.id %}" data-modal-form title="Edit user" aria-label="Edit {{ person.get_full_name|default:person.email }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg></a></span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if paginator.num_pages > 1 %}
+                <nav class="lp-pager" aria-label="Pages">
+                    <span>Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ paginator.count }}</span>
+                    <ul class="lp-pages">
+                        <li>{% if page_obj.has_previous %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous page">‹</a>{% else %}<span class="is-off" aria-hidden="true">‹</span>{% endif %}</li>
+                        {% for num in paginator.page_range %}
+                        <li>{% if page_obj.number == num %}<span aria-current="page">{{ num }}</span>{% else %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ num }}">{{ num }}</a>{% endif %}</li>
+                        {% endfor %}
+                        <li>{% if page_obj.has_next %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next page">›</a>{% else %}<span class="is-off" aria-hidden="true">›</span>{% endif %}</li>
+                    </ul>
+                </nav>
+                {% endif %}
+
+                {% else %}
+                <div class="lp-empty">
+                    {% if query or role %}
+                    <strong>Nobody matches this search</strong>
+                    <span>Try another name, email or category, or look under a different role.</span>
+                    <a href="{% url 'user_management_dashboard' %}" class="lp-btn">Show everyone</a>
+                    {% else %}
+                    <strong>No {{ adds }}s yet</strong>
+                    <span>{% if request.user.is_superuser %}Add the first one and give them the categories they answer for.{% else %}Add someone to enter figures for your categories.{% endif %}</span>
+                    <a href="{% url 'user_add' %}" class="lp-btn is-primary" data-modal-form>Add {{ adds }}</a>
+                    {% endif %}
+                </div>
+                {% endif %}
             </div>
+
         </div>
-
     </div>
-</div>
 
-{% include 'data_management/common/footer.html' %}
-{% include 'data_management/common/js.html' %}
+    {% include 'data_management/common/footer.html' %}
+    {% include 'data_management/common/js.html' %}
 </body>
 </html>

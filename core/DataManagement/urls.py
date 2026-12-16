@@ -8,11 +8,18 @@ urlpatterns = [
     path('explorer/', data_explorer, name='data_explorer'),
     path('topics', topics, name='data_topics'),
     path('categories/', categories, name='data_categories'),
+    path('topics/add/', topic_form, name='add_topic'),
+    path('topics/<int:pk>/edit/', topic_form, name='edit_topic'),
+    path('categories/add/', category_form, name='add_category'),
+    path('categories/<int:pk>/edit/', category_form, name='edit_category'),
     path('indicators/', indicators, name='data_indicators'),
     path('indicators/<int:indicator_id>/', indicator_view, name='data_indicator_view'),
     path('data_entry/', data_entry, name='data_entry'),
+    path('data_entry/export/', data_entry_export, name='data_entry_export'),
+    path('data_entry/import/', data_entry_import, name='data_entry_import'),
 
 
+    path('indicators/reorder/', reorder_indicators, name='reorder_indicators'),
     path('indicators/add/', add_indicator_page, name='add_indicator_page'),
     path('indicators/add/submit/', add_indicator, name='add_indicator'),
 

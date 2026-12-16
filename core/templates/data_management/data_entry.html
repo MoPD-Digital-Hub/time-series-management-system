@@ -1,537 +1,327 @@
 {% load static %}
-{% load custom_filters %}
-{% include 'base/common/head.html' %}
-
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
-<style>
-    /* Table & Scroll Styles */
-    .table-responsive { 
-        max-height: 70vh; 
-        overflow: auto; 
-        border: 1px solid #dee2e6;
-    }
-
-    /* Sticky Indicators Column */
-    .sticky-col { 
-        position: sticky; 
-        left: 0; 
-        background-color: #ffffff !important; 
-        z-index: 10; 
-        min-width: 280px; 
-        border-right: 2px solid #6c757d !important;
-        box-shadow: 2px 0 5px rgba(0,0,0,0.1);
-    }
-
-    /* Sticky Headers */
-    .table thead th { 
-        position: sticky; 
-        top: 0; 
-        background: #f8f9fa; 
-        z-index: 11;
-        border-bottom: 2px solid #dee2e6;
-    }
-
-    .table thead th.sticky-col { z-index: 12; }
-
-    .data-input {
-        width: 90px; 
-        border: 1px solid #ced4da; 
-        padding: 4px;
-        text-align: center; 
-        border-radius: 4px;
-        transition: background-color 0.3s;
-    }
-</style>
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/data-entry.css' %}?v=3">
+    <script src="{% static 'assets/js/data_entry.js' %}?v=3" defer></script>
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+    <script src="{% static 'assets/js/data_import.js' %}?v=3" defer></script>
+    <script src="{% static 'assets/js/combo_select.js' %}?v=3" defer></script>
+</head>
 
 <body>
     {% include 'data_management/common/nav.html' %}
     {% include 'data_management/common/header.html' %}
 
-
-
-{% include 'data_management/common/messages.html' %}
     <div class="pc-container">
-        <div class="pc-content">
-             <div class="position-fixed top-0 end-0 p-3" style="z-index: 1080">
-                 <div id="toastContainer"></div>
+        <div class="pc-content ts-page">
+
+            <div class="lp-head">
+                <div>
+                    <h1>Data Entry</h1>
+                    <p>{% if view == 'period' %}Type this period's figures, then press Save.{% else %}Every period side by side, for filling in history. Type the figures, then press Save.{% endif %}</p>
+                </div>
+                <div class="de-head-actions">
+                    <details class="de-menu">
+                        <summary class="lp-btn">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M4 15v3.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V15"/></svg>
+                            Download Excel
+                            <svg class="de-menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </summary>
+                        <div class="de-menu-list">
+                            <p>Which template? Each holds the indicators you see now, with the values already recorded.</p>
+                            {% for tpl in templates %}
+                            <a href="{{ tpl.url }}"><strong>{{ tpl.label }}{% if tpl.current %} <small>on screen</small>{% endif %}</strong><span>{{ tpl.covers }}</span></a>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% if can_enter %}
+                    <button type="button" class="lp-btn" id="de-import-open">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 15v3.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V15"/></svg>
+                        Import Excel
+                    </button>
+                    {% endif %}
+                    <div class="de-seg" role="group" aria-label="View">
+                        {% for v in view_links %}<a href="{{ v.url }}" {% if v.current %}aria-current="true"{% endif %}>{{ v.label }}</a>{% endfor %}
+                    </div>
+                </div>
             </div>
 
-            <!-- Filters -->
-            <div class="card mb-4 shadow-sm border-0">
-                <div class="card-body">
-                    <form method="GET" class="row g-3 align-items-end">
-                        <!-- Preserve topic, category and the current year window -->
-                        <input type="hidden" name="topic" value="{{ selected_topic|default_if_none:'' }}">
-                        <input type="hidden" name="category" value="{{ selected_category|default_if_none:'' }}">
-                        <input type="hidden" name="yend" value="{{ year_end }}">
+            <div class="lp-panel" id="data-entry" data-save-url="{% url 'save_indicator_data_bulk' %}" data-type="{{ period_type }}" data-csrf="{{ csrf_token }}">
 
-                        <div class="col-md-3">
-                            <label class="form-label fw-bold">1. Strategic Topic</label>
-                            <select id="topicSelect" class="js-choice">
-                                <option value="">All Topics</option>
-                                {% for t in topics %}
-                                    <option value="{{ t.id }}" {% if selected_topic == t.id %}selected{% endif %}>
-                                        {{ t.title_ENG }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
+                {# ---- what is being entered: frequency and period ---- #}
+                <div class="de-bar">
+                    <div class="de-seg" role="group" aria-label="Frequency">
+                        {% for f in frequency_links %}<a href="{{ f.url }}" {% if f.current %}aria-current="true"{% endif %}>{{ f.label }}</a>{% endfor %}
+                    </div>
 
-                        <div class="col-md-3">
-                            <label class="form-label fw-bold">2. Category</label>
-                            <select id="categorySelect" class="js-choice">
-                                <option value="">All Categories</option>
-                                {% for c in categories %}
-                                    <option value="{{ c.id }}" {% if selected_category == c.id %}selected{% endif %}>
-                                        {{ c.name_ENG }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="d-flex justify-content-between">
-                                <label class="form-label fw-bold">3. Indicators</label>
-                                <a href="#" id="selectAllIndicators" class="small">Select All</a>
-                                <a href="#" id="unselectAllIndicators" class="small">Clear</a>
-                            </div>
-                            <select name="indicators" id="indicatorSelect" class="js-choice" multiple>
-                                {% for ind in indicators_list %}
-                                    <option value="{{ ind.id }}" {% if ind.id in selected_indicators %}selected{% endif %}>
-                                        {% if ind.parent %}
-                                                        <small class="text-muted d-block">
-                                                         {{ ind.parent.title_ENG }}
-                                                        </small>
-                                        ({{ ind.title_ENG }} - {{ ind.for_category }})
-                                        {% else %}
-                                        {{ ind.title_ENG }} - {{ ind.for_category }}
-                                        {% endif %}
-                                        
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-
-                        <div class="col-md-2">
-                            <button type="submit" class="btn btn-primary w-100">
-                                Apply Filter
-                            </button>
-                        </div>
+                    <form method="get" class="de-period">
+                        {% for key, values in request.GET.lists %}{% if key != 'year' and key != 'period' and key != 'page' %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endif %}{% endfor %}
+                        <a href="{{ earlier_link }}" class="de-step" title="Earlier" aria-label="Earlier">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                        </a>
+                        {% if view == 'period' and periods %}
+                        <label class="visually-hidden" for="de-period">Period</label>
+                        <select id="de-period" name="period" class="lp-select" onchange="this.form.submit()">
+                            {% for p in periods %}<option value="{{ p.number }}" {% if p.number == period.number %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+                        </select>
+                        {% endif %}
+                        <label class="visually-hidden" for="de-year">Year, Ethiopian calendar</label>
+                        <select id="de-year" name="year" class="lp-select" onchange="this.form.submit()">
+                            {% for y in year_choices %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }} E.C.</option>{% endfor %}
+                        </select>
+                        <a href="{{ later_link }}" class="de-step" title="Later" aria-label="Later">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                        </a>
                     </form>
 
+                    <span class="de-saved" id="de-saved" role="status" aria-live="polite"></span>
                 </div>
-            </div>
 
-            <!-- Data Tabs -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-white d-flex justify-content-between align-items-end flex-wrap gap-2">
-                    <ul class="nav nav-tabs card-header-tabs mb-0" id="dataEntryTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active" id="annual-tab" data-bs-toggle="tab" data-bs-target="#annual-pane" type="button" role="tab" aria-controls="annual-pane" aria-selected="true">
-                                Annual
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="quarterly-tab" data-bs-toggle="tab" data-bs-target="#quarterly-pane" type="button" role="tab" aria-controls="quarterly-pane" aria-selected="false">
-                                Quarterly
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="monthly-tab" data-bs-toggle="tab" data-bs-target="#monthly-pane" type="button" role="tab" aria-controls="monthly-pane" aria-selected="false">
-                                Monthly
-                            </button>
-                        </li>
+                {# ---- which indicators ---- #}
+                <form method="get" class="lp-filters" role="search">
+                    {% for key, values in request.GET.lists %}{% if key != 'q' and key != 'topic' and key != 'category' and key != 'page' and key != 'indicators' %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endif %}{% endfor %}
+                    <div class="lp-search">
+                        <label class="visually-hidden" for="lp-q">Search indicators</label>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                        <input type="search" id="lp-q" name="q" value="{{ query }}" placeholder="Search by name or code" autocomplete="off">
+                    </div>
+                    <label class="visually-hidden" for="lp-topic">Topic</label>
+                    <select id="lp-topic" data-combo name="topic" class="lp-select" onchange="this.form.category.value=''; this.form.submit()">
+                        <option value="">All topics</option>
+                        {% for t in topics %}<option value="{{ t.id }}" {% if selected_topic == t.id %}selected{% endif %}>{{ t.title_ENG }}</option>{% endfor %}
+                    </select>
+                    <label class="visually-hidden" for="lp-category">Category</label>
+                    <select id="lp-category" data-combo name="category" class="lp-select" onchange="this.form.submit()">
+                        <option value="">All categories</option>
+                        {% for c in categories %}<option value="{{ c.id }}" {% if selected_category == c.id %}selected{% endif %}>{{ c.name_ENG }}</option>{% endfor %}
+                    </select>
+                    {% if view == 'period' %}
+                    <a href="{{ missing_link }}" class="de-toggle" role="switch" aria-checked="{{ only_missing|yesno:'true,false' }}">Only missing</a>
+                    {% endif %}
+{% if frequency_filter %}
+                    <a href="{{ allfreq_link }}" class="de-toggle" role="switch" aria-checked="{{ all_frequencies|yesno:'true,false' }}" title="Include indicators that report at another frequency">All frequencies</a>
+                    {% endif %}
+                    {% if filtered %}<a href="{{ clear_link }}" class="lp-clear">Clear filters</a>{% endif %}
+                </form>
+
+                {% if selected_indicators %}
+                <p class="de-note">Showing {{ selected_indicators|length }} chosen indicator{{ selected_indicators|length|pluralize }}. <a href="{{ clear_link }}">Show all</a></p>
+                {% endif %}
+
+                {# ---- progress for the period ---- #}
+                {% if view == 'period' and total_in_scope %}
+                <div class="de-progress" id="de-progress" data-entered="{{ entered_count }}" data-total="{{ total_in_scope }}">
+                    <span class="de-progress-text"><strong id="de-entered">{{ entered_count }}</strong> of {{ total_in_scope }} entered for {{ period_label }}</span>
+                    <span class="lp-progress{% if entered_count == total_in_scope %} is-done{% endif %}" aria-hidden="true"><span id="de-progress-bar" style="width: {{ entered_percent }}%"></span></span>
+                </div>
+                {% endif %}
+
+                {% if not can_enter %}
+                <p class="de-note is-warn">You can look, but your account cannot enter data. Ask an administrator for the importer or category manager role.</p>
+                {% endif %}
+
+                {% if groups %}
+                <div class="de-wrap" tabindex="-1">
+                    {% if view == 'period' %}
+                    <table class="de-table is-period">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="de-name">Indicator</th>
+                                {% for col in context_columns %}<th scope="col" class="num de-context hide-narrow">{{ col.label }}</th>{% endfor %}
+                                <th scope="col" class="num de-now"><span>{{ period_label }}</span><small>Value to enter</small></th>
+                                <th scope="col" class="num de-change-head hide-narrow">Change<small>on the period before</small></th>
+                                <th scope="col" class="de-state-head">Status</th>
+                            </tr>
+                        </thead>
+                        {% for group in groups %}
+                        <tbody>
+                            <tr class="de-group">
+                                <th scope="rowgroup" colspan="{{ context_columns|length|add:4 }}">
+                                    <span class="de-group-name">{{ group.category.name_ENG|default:"No category" }}</span>
+                                    <span class="de-group-count" data-total="{{ group.rows|length }}">{{ group.entered }} of {{ group.rows|length }} entered</span>
+                                </th>
+                            </tr>
+                            {% for row in group.rows %}
+                            <tr data-indicator="{{ row.indicator.id }}" data-state="{{ row.state }}">
+                                <th scope="row" class="de-name">
+                                    <a href="{% url 'data_indicator_view' row.indicator.id %}">{{ row.indicator.title_ENG }}</a>
+                                    <span class="lp-sub">{{ row.indicator.code|default:"" }}{% if row.indicator.code and row.unit %} · {% endif %}{{ row.unit }}{% if row.indicator.parent %} · under {{ row.indicator.parent.title_ENG }}{% endif %}</span>
+                                </th>
+                                {% for value in row.context %}<td class="num de-context hide-narrow">{% if value is None %}<span class="de-blank">–</span>{% else %}{{ value|floatformat:"-2g" }}{% endif %}</td>{% endfor %}
+                                <td class="num de-now">
+                                    <input type="text" inputmode="decimal" class="de-input" autocomplete="off" placeholder="Enter" {% if not can_enter %}disabled{% endif %}
+                                           value="{{ row.performance_text }}"
+                                           data-field="performance" data-year="{{ year }}"{% if period %} data-period-id="{{ period.id }}"{% endif %}
+                                           data-previous="{{ row.previous_text }}" data-unit="{{ row.unit }}"
+                                           aria-label="{{ row.indicator.title_ENG }}, {{ period_label }}{% if row.unit %}, in {{ row.unit }}{% endif %}">
+                                </td>
+                                <td class="num de-change hide-narrow"><span class="de-blank">–</span></td>
+                                <td class="de-state">
+                                    <span class="de-status">{% if row.state == 'verified' %}Verified{% elif row.state == 'waiting' %}Awaiting review{% else %}Not entered{% endif %}</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        {% endfor %}
+                    </table>
+                    {% else %}
+                    <table class="de-table is-all">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="de-name">Indicator</th>
+                                {% for col in columns %}<th scope="col" class="num">{{ col.label }}{% if col.sub %}<small>{{ col.sub }}</small>{% endif %}</th>{% endfor %}
+                            </tr>
+                        </thead>
+                        {% for group in groups %}
+                        <tbody>
+                            <tr class="de-group"><th scope="rowgroup" colspan="{{ columns|length|add:1 }}"><span class="de-group-name">{{ group.category.name_ENG|default:"No category" }}</span></th></tr>
+                            {% for row in group.rows %}
+                            <tr data-indicator="{{ row.indicator.id }}">
+                                <th scope="row" class="de-name">
+                                    <a href="{% url 'data_indicator_view' row.indicator.id %}">{{ row.indicator.title_ENG }}</a>
+                                    <span class="lp-sub">{{ row.indicator.code|default:"" }}{% if row.indicator.code and row.unit %} · {% endif %}{{ row.unit }}</span>
+                                </th>
+                                {% for cell in row.cells %}
+                                <td class="num">
+                                    <input type="text" inputmode="decimal" class="de-input{% if cell.waiting %} is-waiting{% endif %}" autocomplete="off" {% if not can_enter %}disabled{% endif %}
+                                           value="{{ cell.value_text }}"
+                                           data-field="performance" data-year="{{ cell.column.year }}"{% if cell.column.period %} data-period-id="{{ cell.column.period.id }}"{% endif %}
+                                           {% if cell.waiting %}title="Awaiting review"{% endif %}
+                                           aria-label="{{ row.indicator.title_ENG }}, {{ cell.column.label }} {{ cell.column.year }}">
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        {% endfor %}
+                    </table>
+                    {% endif %}
+                </div>
+                {% if can_enter %}
+                {# A small pill that floats over the foot of the sheet while there are unsaved figures. Its slot has no height, so it takes no room in the page. #}
+                <div class="de-saveslot">
+                    <div class="de-savebar" id="de-savebar" hidden role="region" aria-label="Unsaved changes">
+                        <span class="de-savebar-dot" aria-hidden="true"></span>
+                        <span class="de-savebar-text" id="de-savebar-text" role="status" aria-live="polite"></span>
+                        <button type="button" class="de-savebar-quiet" id="de-discard">Discard</button>
+                        <button type="button" class="de-savebar-go" id="de-save">Save</button>
+                    </div>
+                </div>
+                {% endif %}
+                <p class="de-foot">
+                    Years and months are Ethiopian calendar. Nothing is saved until you press Save (or Ctrl+S). Move with Enter and the arrow keys; paste a column copied from a spreadsheet into a box to fill down from there.{% if view == 'all' %} A box with an amber edge is awaiting review.{% endif %}
+                </p>
+
+                {% if paginator.num_pages > 1 %}
+                <nav class="lp-pager" aria-label="Pages">
+                    <span>Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ paginator.count }}</span>
+                    <ul class="lp-pages">
+                        <li>{% if page_obj.has_previous %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous page">‹</a>{% else %}<span class="is-off" aria-hidden="true">‹</span>{% endif %}</li>
+                        {% for num in paginator.page_range %}
+                        <li>{% if page_obj.number == num %}<span aria-current="page">{{ num }}</span>{% else %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ num }}">{{ num }}</a>{% endif %}</li>
+                        {% endfor %}
+                        <li>{% if page_obj.has_next %}<a href="?{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next page">›</a>{% else %}<span class="is-off" aria-hidden="true">›</span>{% endif %}</li>
                     </ul>
-                    <div class="d-flex align-items-center gap-2 pb-1">
-                        <button type="button" onclick="shiftYears(-1)" class="btn btn-outline-secondary btn-sm" title="Show older years">
-                            <i class="fa fa-chevron-left me-1"></i> Older
-                        </button>
-                        <span class="badge bg-light-primary text-primary">Ending {{ year_end }} EC</span>
-                        <button type="button" onclick="shiftYears(1)" class="btn btn-outline-secondary btn-sm" title="Show newer years">
-                            Newer <i class="fa fa-chevron-right ms-1"></i>
-                        </button>
-                    </div>
+                </nav>
+                {% endif %}
+
+                {% else %}
+                <div class="lp-empty">
+                    {% if view == 'period' and only_missing and total_in_scope %}
+                    <strong>Nothing is missing for {{ period_label }}</strong>
+                    <span>Every indicator here has a value for this period.</span>
+                    <a href="{{ missing_link }}" class="lp-btn">Show them all</a>
+                    {% elif filtered %}
+                    <strong>No indicator matches these filters</strong>
+                    <span>Try another name, topic or category, or turn on "All frequencies".</span>
+                    <a href="{{ clear_link }}" class="lp-btn">Clear filters</a>
+                    {% elif all_frequencies %}
+                    <strong>No indicators to enter data for</strong>
+                    <span>Indicators appear here once they are verified and in a category you can see.</span>
+                    {% else %}
+                    <strong>No indicators report {{ freq_label|lower }}</strong>
+                    <span>Choose another frequency, or turn on "All frequencies" to list every indicator.</span>
+                    <a href="{{ allfreq_link }}" class="lp-btn">Show all frequencies</a>
+                    {% endif %}
                 </div>
-
-                <div class="card-body">
-                    <div class="tab-content" id="dataEntryTabsContent">
-
-                        <!-- Annual Tab -->
-                        <div class="tab-pane fade show active" id="annual-pane" role="tabpanel" aria-labelledby="annual-tab">
-                            <div class="d-flex justify-content-end mb-2">
-                                <button class="btn btn-success btn-sm" onclick="bulkSave('annual')">Save All Annual</button>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-hover table-sm">
-                                    <thead>
-                                        <tr>
-                                            <th class="sticky-col">Indicator Title</th>
-                                            <th class="sticky-col">Categories </th>
-                                            {% for yr in years_annual %}
-                                                <th class="text-center">{{ yr.ec }}<div class="text-muted fw-normal" style="font-size:.68rem;">{{ yr.gc }}</div></th>
-                                            {% endfor %}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for ind in page_obj %}
-                                            <tr>
-                                                <td class="fw-bold text-dark sticky-col fw-bold text-wrap">
-                                                    {% if ind.parent %}
-                                                        <small class="text-muted d-block">
-                                                        Parent: {{ ind.parent.title_ENG }}
-                                                        </small>
-                                                    {% endif %}
-                                                    {{ ind.title_ENG }} 
-                                                </td>
-                                                <td>
-                                                    {% for i in ind.for_category.all %}
-                                                         <span class="badge bg-light-secondary text-dark">{{ i.name_ENG }}</span>     
-                                                    {% endfor %}
-                                                </td>
-                                                {% for yr in years_annual %}
-                                                    <td class="text-center">
-                                                        <input type="number" step="any" class="data-input"
-                                                            data-indicator="{{ ind.id }}" data-year-ec="{{ yr.ec }}" data-type="annual"
-                                                            value="{% with val=annual_map|get_item:ind.id|get_item:yr.ec %}{{ val|default:'' }}{% endwith %}"
-                                                            onchange="saveData(this)">
-                                                    </td>
-                                                {% endfor %}
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- Quarterly Tab -->
-                        <div class="tab-pane fade" id="quarterly-pane" role="tabpanel" aria-labelledby="quarterly-tab">
-                            <div class="d-flex justify-content-end mb-2">
-                                <button class="btn btn-success btn-sm" onclick="bulkSave('quarterly')">Save All Quarterly</button>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-sm">
-                                    <thead>
-                                        <tr>
-                                            <th class="sticky-col">Indicator Title</th>
-                                            <th class="sticky-col">Categories</th>
-                                            {% for yr in years_quarterly %}
-                                                {% for q in quarters %}
-                                                    <th class="text-center">{{ yr.ec }} <span class="badge bg-info text-dark">{{ q.title_ENG }}</span></th>
-                                                {% endfor %}
-                                            {% endfor %}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for ind in page_obj %}
-                                            <tr>
-                                                <td class="fw-bold text-dark sticky-col fw-bold text-wrap">
-                                                    {% if ind.parent %}
-                                                        <small class="text-muted d-block">
-                                                        Parent: {{ ind.parent.title_ENG }}
-                                                        </small>
-                                                    {% endif %}
-                                                    {{ ind.title_ENG }}
-                                                </td>
-                                                <td>
-                                                    {% for i in ind.for_category.all %}
-                                                         <span class="badge bg-light-secondary text-dark">{{ i.name_ENG }}</span>     
-                                                    {% endfor %}
-                                                </td>
-                                                {% for yr in years_quarterly %}
-                                                    {% for q in quarters %}
-                                                        <td class="text-center">
-                                                            <input type="number" step="any" class="data-input"
-                                                                data-indicator="{{ ind.id }}" data-year-ec="{{ yr.ec }}" data-quarter="{{ q.id }}" data-type="quarter"
-                                                                value="{% with yr_map=quarter_map|get_item:ind.id %}{% with q_map=yr_map|get_item:yr.ec %}{{ q_map|get_item:q.id|default:'' }}{% endwith %}{% endwith %}"
-                                                                onchange="saveData(this)">
-                                                        </td>
-                                                    {% endfor %}
-                                                {% endfor %}
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- Monthly Tab -->
-                        <div class="tab-pane fade" id="monthly-pane" role="tabpanel" aria-labelledby="monthly-tab">
-                            <div class="d-flex justify-content-end mb-2">
-                                <button class="btn btn-success btn-sm" onclick="bulkSave('monthly')">Save All Monthly</button>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-sm">
-                                    <thead>
-                                        <tr>
-                                            <th class="sticky-col">Indicator Title</th>
-                                            <th class="sticky-col">Categories</th>
-                                            {% for yr in years_monthly %}
-                                                {% for m in months %}
-                                                    <th class="text-center">
-                                                        <div class="small fw-bold">{{ yr.ec }}</div>
-                                                        <div class="text-muted" style="font-size: 0.7rem;">{{ m.month_AMH }}</div>
-                                                    </th>
-                                                {% endfor %}
-                                            {% endfor %}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for ind in page_obj %}
-                                            <tr>
-                                                 <td class="fw-bold text-dark sticky-col fw-bold text-wrap">
-                                                    {% if ind.parent %}
-                                                        <small class="text-muted d-block">
-                                                        Parent: {{ ind.parent.title_ENG }}
-                                                        </small>
-                                                    {% endif %}
-                                                    {{ ind.title_ENG }}
-                                                </td>
-                                                <td>
-                                                    {% for i in ind.for_category.all %}
-                                                         <span class="badge bg-light-secondary text-dark">{{ i.name_ENG }}</span>     
-                                                    {% endfor %}
-                                                </td>
-                                                {% for yr in years_monthly %}
-                                                    {% for m in months %}
-                                                        <td class="text-center">
-                                                            <input type="number" step="any" class="data-input"
-                                                                data-indicator="{{ ind.id }}" data-year-ec="{{ yr.ec }}" data-month="{{ m.id }}" data-type="month"
-                                                                value="{% with yr_map=month_map|get_item:ind.id %}{% with m_map=yr_map|get_item:yr.ec %}{{ m_map|get_item:m.id|default:'' }}{% endwith %}{% endwith %}"
-                                                                onchange="saveData(this)">
-                                                        </td>
-                                                    {% endfor %}
-                                                {% endfor %}
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="d-flex justify-content-center mt-4">
-                              <nav aria-label="Page navigation">
-                                <ul class="pagination justify-content-center">
-                                    {% if page_obj.has_previous %}
-                                    <li class="page-item">
-                                        <a class="page-link" href="?{{ base_qs }}{% if base_qs %}&amp;{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous">
-                                        &laquo;
-                                        </a>
-                                    </li>
-                                    {% else %}
-                                    <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
-                                    {% endif %}
-
-                                    {% for num in paginator.page_range %}
-                                    {% if page_obj.number == num %}
-                                        <li class="page-item active"><span class="page-link">{{ num }}</span></li>
-                                    {% else %}
-                                        <li class="page-item"><a class="page-link" href="?{{ base_qs }}{% if base_qs %}&amp;{% endif %}page={{ num }}">{{ num }}</a></li>
-                                    {% endif %}
-                                    {% endfor %}
-
-                                    {% if page_obj.has_next %}
-                                    <li class="page-item">
-                                        <a class="page-link" href="?{{ base_qs }}{% if base_qs %}&amp;{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next">
-                                        &raquo;
-                                        </a>
-                                    </li>
-                                    {% else %}
-                                    <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
-                                    {% endif %}
-                                </ul>
-                            </nav>
-                        </div>
-
-                    </div>
-                </div>
+                {% endif %}
             </div>
+
         </div>
     </div>
 
-  
-
+    {% if can_enter %}
+    <dialog class="mf-dialog ts-page de-import" id="de-import" aria-labelledby="de-import-title"
+            data-url="{% url 'data_entry_import' %}" data-csrf="{{ csrf_token }}">
+        <form method="dialog" class="mf-form" novalidate>
+            <header class="mf-head">
+                <div>
+                    <h2 id="de-import-title">Import from Excel</h2>
+                    <p>Three steps: get the template, fill it in, then preview and import.</p>
+                </div>
+                <button type="button" class="mf-close" data-close aria-label="Close">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+            </header>
+            <div class="mf-body">
+                <div id="de-import-guide">
+                    <ol class="de-steps">
+                        <li>
+                            <strong>Download a template</strong>
+                            <span>Pick the one that matches what you are reporting. Each holds the indicators you are looking at now, with the values already recorded.</span>
+                            <div class="de-templates">
+                                {% for tpl in templates %}
+                                <a href="{{ tpl.url }}" class="de-template{% if tpl.current %} is-current{% endif %}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M4 15v3.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V15"/></svg>
+                                    <strong>{{ tpl.label }}</strong>
+                                    <span>{{ tpl.covers }}</span>
+                                </a>
+                                {% endfor %}
+                            </div>
+                        </li>
+                        <li>
+                            <strong>Fill in the blue period columns</strong>
+                            <span>One row per indicator, one column per period. Leave a cell empty to keep the value as it is. Do not change the Indicator ID column.</span>
+                            <div class="de-sheet" aria-label="What a sheet looks like">
+                                <table>
+                                    <thead><tr><th>Indicator ID</th><th>Code</th><th>Indicator</th><th>Unit</th>{% for tpl in templates %}{% if tpl.current %}{% for label in tpl.headings %}<th class="is-period">{{ label }}</th>{% endfor %}{% endif %}{% endfor %}<th class="is-period">…</th></tr></thead>
+                                    <tbody>
+                                        {% for group in groups|slice:":1" %}{% for row in group.rows|slice:":2" %}
+                                        <tr><td>{{ row.indicator.id }}</td><td>{{ row.indicator.code|default:"" }}</td><td>{{ row.indicator.title_ENG|truncatechars:26 }}</td><td>{{ row.unit|truncatechars:14 }}</td><td class="is-period">type here</td><td class="is-period"></td><td class="is-period"></td><td class="is-period"></td></tr>
+                                        {% endfor %}{% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <span>The headings tell the import what each column is: <b>2019</b> is a year, <b>2019 Q1</b> a quarter, <b>2019 Meskerem</b> a month.</span>
+                        </li>
+                        <li>
+                            <strong>Choose the filled file to preview it</strong>
+                            <span>Any of the templates works: you do not need to say which one it is. You see every value that would change before anything is saved.</span>
+                        </li>
+                    </ol>
+                </div>
+                <label class="de-drop" id="de-drop">
+                    <input type="file" id="de-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="visually-hidden">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 15v3.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V15"/></svg>
+                    <strong id="de-file-name">Choose the filled Excel file</strong>
+                    <span>or drop it here. Only .xlsx, up to 5 MB.</span>
+                </label>
+                <div id="de-import-result" hidden></div>
+            </div>
+            <footer class="mf-foot">
+                <span class="mf-status" id="de-import-status" aria-live="polite"></span>
+                <button type="button" class="mf-btn" data-close>Cancel</button>
+                <button type="button" class="mf-btn" id="de-import-back" hidden>Choose another file</button>
+                <button type="button" class="mf-btn is-primary" id="de-import-go" disabled>Preview</button>
+            </footer>
+        </form>
+    </dialog>
+    {% endif %}
 
     {% include 'data_management/common/footer.html' %}
     {% include 'data_management/common/js.html' %}
-
-    <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
-    <script>
-    // ---- Time-tab year window sizes (must match the view) ----
-    const YEAR_END = {{ year_end }};
-    const TAB_WINDOWS = { annual: 5, quarterly: 1, monthly: 1 };
-    let activeTab = localStorage.getItem('dataEntryTab') || 'annual';
-
-    // Older/Newer steps by the ACTIVE tab's window size, keeping other params.
-    function shiftYears(dir) {
-        const step = TAB_WINDOWS[activeTab] || 5;
-        const url = new URL(window.location);
-        url.searchParams.set('yend', YEAR_END + dir * step);
-        window.location.href = url;
-    }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            // Restore the last active time tab, and remember tab switches
-            const savedTab = localStorage.getItem('dataEntryTab');
-            if (savedTab && savedTab !== 'annual') {
-                const tabBtn = document.getElementById(savedTab + '-tab');
-                if (tabBtn) { try { new bootstrap.Tab(tabBtn).show(); } catch (e) {} }
-            }
-            document.querySelectorAll('#dataEntryTabs button[data-bs-toggle="tab"]').forEach(btn => {
-                btn.addEventListener('shown.bs.tab', e => {
-                    activeTab = e.target.id.replace('-tab', '');
-                    localStorage.setItem('dataEntryTab', activeTab);
-                });
-            });
-    // Initialize Choices.js
-    const topicEl = document.getElementById('topicSelect');
-    const categoryEl = document.getElementById('categorySelect');
-    const indicatorEl = document.getElementById('indicatorSelect');
-
-    const indicatorChoice = new Choices(indicatorEl, {
-        searchEnabled: true,
-        removeItemButton: true,
-        itemSelectText: ''
-    });
-
-    new Choices(topicEl, { searchEnabled: true });
-    new Choices(categoryEl, { searchEnabled: true });
-
-    // Topic change → reset category + indicator selection (they're out of scope now)
-    topicEl.addEventListener('change', function () {
-        const url = new URL(window.location);
-        if (this.value) { url.searchParams.set('topic', this.value); }
-        else { url.searchParams.delete('topic'); }
-        url.searchParams.delete('category');
-        url.searchParams.delete('indicators');
-        url.searchParams.delete('page');
-        window.location.href = url;
-    });
-
-    // Category change → reset indicator selection
-    categoryEl.addEventListener('change', function () {
-        const url = new URL(window.location);
-        if (this.value) { url.searchParams.set('category', this.value); }
-        else { url.searchParams.delete('category'); }
-        url.searchParams.delete('indicators');
-        url.searchParams.delete('page');
-        window.location.href = url;
-    });
-
-    // Select All
-    document.getElementById('selectAllIndicators').addEventListener('click', function (e) {
-        e.preventDefault();
-        indicatorChoice.setValue(
-            Array.from(indicatorEl.options).map(o => o.value)
-        );
-    });
-    document.getElementById('unselectAllIndicators').addEventListener('click', function (e) {
-        e.preventDefault();
-        indicatorChoice.removeActiveItems();
-    });
-
-
-});
-
-// Save a single cell on change (auto-save).
-function saveData(input) {
-    const raw = input.value.trim();
-    const payload = [{
-        indicator_id: input.dataset.indicator,
-        year_ec: input.dataset.yearEc,
-        quarter_id: input.dataset.quarter || null,
-        month_id: input.dataset.month || null,
-        value: raw === "" ? null : parseFloat(raw),
-        type: input.dataset.type
-    }];
-    if (payload[0].value === null) return;  // nothing to save for an empty cell
-    fetch('/data-management/api/save-indicator-data-bulk/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
-        body: JSON.stringify({ data: payload })
-    })
-    .then(res => res.json())
-    .then(res => {
-        input.classList.remove('is-invalid');
-        input.classList.add('is-valid');
-        setTimeout(() => input.classList.remove('is-valid'), 1200);
-    })
-    .catch(() => { input.classList.add('is-invalid'); });
-}
-
-function bulkSave(tabType) {
-    let selector;
-    if (tabType === 'annual') selector = '#annual-pane .data-input';
-    if (tabType === 'quarterly') selector = '#quarterly-pane .data-input';
-    if (tabType === 'monthly') selector = '#monthly-pane .data-input';
-
-    const inputs = document.querySelectorAll(selector);
-    const data = [];
-
-    inputs.forEach(input => {
-        let value = input.value.trim();
-
-        // 🔥 FIX: empty string → null
-        value = value === "" ? null : parseFloat(value);
-
-        data.push({
-            indicator_id: input.dataset.indicator,
-            year_ec: input.dataset.yearEc,
-            quarter_id: input.dataset.quarter || null,
-            month_id: input.dataset.month || null,
-            value: value,
-            type: input.dataset.type
-        });
-    });
-
-    fetch('/data-management/api/save-indicator-data-bulk/', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}'
-        },
-        body: JSON.stringify({ data })
-    })
-    .then(res => res.json())
-    .then(res => {
-        if (res.success) {
-            showToast(`✅ ${res.message}`, 'success');
-        } else {
-            showToast(`❌ ${res.message}`, 'danger');
-        }
-    })
-    .catch(err => {
-        showToast('❌ Server error while saving', 'danger');
-        console.error(err);
-    });
-}
-
-
-    // Toast function
-    function showToast(message, type='success') {
-        const toastContainer = document.getElementById('toastContainer');
-
-        const toast = document.createElement('div');
-        toast.className = `toast align-items-center text-bg-${type} border-0 show`;
-        toast.role = 'alert';
-        toast.ariaLive = 'assertive';
-        toast.ariaAtomic = 'true';
-        toast.innerHTML = `
-            <div class="d-flex">
-                <div class="toast-body">${message}</div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-            </div>
-        `;
-        toastContainer.appendChild(toast);
-
-        // Auto remove after 3 seconds
-        setTimeout(() => {
-            toast.classList.remove('show');
-            toast.remove();
-        }, 3000);
-    }
-    </script>
 </body>
-
-
-
+</html>

@@ -4,20 +4,21 @@
 {% include 'base/common/head.html' %}
 
 
+<link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
 <body>
 {% include "base/common/climate_sidebar.html" %}
-         {% include 'base/common/header.html' %}
+         {% url 'climate_dashboard' as climate_home %}{% include 'base/common/header.html' with area_name="Climate" area_url=climate_home %}
 
     </div><!-- [ Header ] end -->
     <!-- [ Main Content ] start -->
     <div class="pc-container">
-        <div class="pc-content">
-            <div class="flex flex-col sm:flex-row gap-4 sm:gap-6 mb-6">
-                <div class="flex-1 min-w-0">
-                    <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">Data Submissions</h2>
-                    <p class="text-gray-600 dark:text-gray-400 mt-1">Review and manage data submissions</p>
+        <div class="pc-content ts-page cl-page">
+            <div class="lp-head">
+                <div>
+                    <h1>Data Submissions</h1>
+                    <p>Data files sent in by importers, waiting for a decision or already decided.</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="cl-actions">
                     <a href="{% url 'submissions_list_climate' %}?type=indicator" class="btn btn-outline-secondary">
                         <i class="fas fa-chart-line mr-2"></i>Indicator Submissions
                     </a>

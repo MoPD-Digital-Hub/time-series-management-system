@@ -1,0 +1,66 @@
+{% load static %}
+{# The header bar of every signed-in area. Pass area_name (and area_url) for the first breadcrumb. Styles: static/assets/css/app-shell.css. #}
+<link rel="stylesheet" href="{% static 'assets/css/app-shell.css' %}?v=3">
+{% comment %}
+The sidebar stays as the person left it, open or collapsed to its rail, from page to page. Runs here, right
+after the sidebar and before the page is drawn, so it never opens and then snaps shut.
+{% endcomment %}
+<script>
+(function () {
+    var KEY = 'tsms-sidebar-rail', bar = document.querySelector('.pc-sidebar.ts-nav');
+    if (!bar) return;
+    try { if (localStorage.getItem(KEY) === '1' && window.innerWidth > 1024) bar.classList.add('pc-sidebar-hide'); } catch (e) {}
+    document.addEventListener('click', function (event) {
+        if (!event.target.closest || !event.target.closest('#sidebar-hide')) return;
+        setTimeout(function () {
+            try { localStorage.setItem(KEY, bar.classList.contains('pc-sidebar-hide') ? '1' : '0'); } catch (e) {}
+        }, 0);
+    });
+})();
+</script>
+<header class="pc-header ts-header">
+    <div class="header-wrapper">
+        {# The scripts find these two by id and by the classes on their wrappers. #}
+        <span class="pc-sidebar-collapse ts-only-wide">
+            <a href="#" class="ts-bar-btn" id="sidebar-hide" role="button" title="Hide or show the menu" aria-label="Hide or show the menu">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+            </a>
+        </span>
+        <span class="pc-sidebar-popup ts-only-narrow">
+            <a href="#" class="ts-bar-btn" id="mobile-collapse" role="button" title="Open the menu" aria-label="Open the menu">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </a>
+        </span>
+
+        {% with n=request.resolver_match.url_name %}
+        <nav aria-label="You are here" style="display: contents;">
+            <ol class="ts-crumbs">
+                <li><a href="{% if area_url %}{{ area_url }}{% else %}{% url 'dashboard_index' %}{% endif %}">{{ area_name|default:"Time Series" }}</a></li>
+                <li aria-current="page">{% if n == 'climate_dashboard' %}Dashboard{% elif n == 'climate_data_explorer' %}Data Explorer{% elif n == 'climate_document' %}Resources{% elif n == 'list_indicators' %}Indicators{% elif n == 'list_categories' %}Categories{% elif n == 'add_indicator_climate' %}Add Indicator{% elif n == 'climate_user_management_dashboard' %}User Management{% elif n == 'users_list_climate' %}Users{% elif n == 'climate_review_table_data' %}Review Data{% elif n == 'submissions_list_climate' %}Submissions{% elif n == 'documents_list_climate' %}Documents{% elif n == 'importer_dashboard_climate' %}Submit Data{% elif n == 'data_table_explorer_climate' %}Data Table{% elif n == 'dashboard_index' %}Overview{% elif n == 'data_explorer' %}Data Explorer{% elif n == 'admas-ai' %}Admas AI{% elif n == 'data_topics' %}Topics{% elif n == 'data_categories' %}Categories{% elif n == 'data_indicators' %}Indicators{% elif n == 'data_indicator_view' %}Indicators{% elif n == 'add_indicator_page' %}Indicators{% elif n == 'edit_indicator_page' %}Indicators{% elif n == 'data_entry' %}Data Entry{% elif n == 'projects_data_management' or n == 'add_project' or n == 'edit_project' or n == 'sub_projects_data_management' or n == 'manage_sub_project' or n == 'edit_sub_project' or n == 'detail_sub_project' %}Projects{% elif n == 'data_documents' or n == 'add_document' or n == 'edit_document' %}File Archive{% elif n == 'verification_dashboard' %}Quality Control{% elif n == 'audit_log_view' %}Audit Log{% elif n == 'edit_profile' %}Edit Profile{% elif n == 'data_view' %}{{ request.resolver_match.kwargs.cat_title }}{% elif n == 'indicator_view' %}Indicator{% elif n == 'topics_list' %}Topics{% elif n == 'categories_list' %}Categories{% elif n == 'indicators_list' %}Indicators{% elif n == 'user_management_dashboard' %}{% if 'data-management' in request.path %}User Management{% else %}Dashboard{% endif %}{% elif n == 'user_add' or n == 'user_edit' %}User Management{% elif n == 'users_list' %}Manage Users{% elif n == 'category_assignments' %}Category Assignments{% elif n == 'review_table_data' %}Review Table{% elif n == 'submissions_list' %}Submissions{% elif n == 'add_indicator' %}Add Indicators{% elif n == 'data_table_explorer' %}Data Table{% elif n == 'importer_dashboard' %}Add Data Submission{% elif n == 'documents_list' %}Documents{% elif n == 'data_submission_preview' %}Submission preview{% elif n == 'review_pending_data' %}Review Data{% endif %}</li>
+            </ol>
+        </nav>
+        {% endwith %}
+
+        <button type="button" class="ts-bar-btn" title="Switch between light and dark" aria-label="Switch between light and dark"
+                onclick="layout_change(document.documentElement.getAttribute('data-pc-theme') === 'dark' ? 'light' : 'dark')">
+            <svg class="ts-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg>
+            <svg class="ts-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg>
+        </button>
+
+        <div class="dropdown pc-h-item ts-account-menu">
+            <a class="ts-avatar-btn dropdown-toggle" data-pc-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false" aria-label="Your account">
+                <span class="ts-avatar" aria-hidden="true">{{ user.first_name|default:user.email|slice:":1" }}{{ user.last_name|slice:":1" }}</span>
+            </a>
+            <div class="dropdown-menu dropdown-menu-end pc-h-dropdown ts-menu">
+                <div class="ts-menu-who">
+                    <strong>{{ user.get_full_name|default:user.username }}</strong>
+                    <span>{{ user.email }}</span>
+                </div>
+                <a href="{% url 'user_management_logout' %}" class="dropdown-item">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4.500A1.500 1.500 0 0 1 20 5.500v13a1.500 1.500 0 0 1-1.500 1.500H14M10 16l-4-4 4-4M6 12h9"/></svg>
+                    Sign out
+                </a>
+            </div>
+        </div>
+    </div>
+</header>

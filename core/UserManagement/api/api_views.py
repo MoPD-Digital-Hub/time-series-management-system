@@ -1,5 +1,5 @@
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, BasePermission
 from rest_framework.response import Response
 from rest_framework import status
 from django.core.paginator import Paginator
@@ -31,7 +31,40 @@ from io import TextIOWrapper
 from rest_framework.views import APIView
 
 
+# ---- Who may call these endpoints ---------------------------------------------------------------
+# Django REST framework allows anyone by default, signed in or not, so every endpoint here names its rule.
+def _is_admin(user):
+    return bool(user.is_authenticated and (user.is_superuser or user.is_staff))
+
+
+class IsAdmin(BasePermission):
+    """Administrators only."""
+    message = 'Only administrators can do this.'
+
+    def has_permission(self, request, view):
+        return _is_admin(request.user)
+
+
+class IsManagerOrAdmin(BasePermission):
+    """Administrators and category managers."""
+    message = 'Only administrators and category managers can do this.'
+
+    def has_permission(self, request, view):
+        return _is_admin(request.user) or bool(request.user.is_authenticated and request.user.is_category_manager)
+
+
+def _may_review(user, submission):
+    """A category manager reviews what their own importers sent, or what falls in their categories."""
+    if _is_admin(user):
+        return True
+    if submission.submitted_by.manager_id == user.id:
+        return True
+    indicator = getattr(submission, 'indicator', None)
+    return bool(indicator and CategoryAssignment.objects.filter(manager=user, category__in=indicator.for_category.all()).exists())
+
+
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def user_management_stats_api(request):
     """Get user management dashboard statistics"""
     try:
@@ -72,6 +105,7 @@ def user_management_stats_api(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsManagerOrAdmin])
 def users_list_api(request):
     """Get paginated list of users with filtering"""
     search_query = request.GET.get('search', '')
@@ -80,7 +114,9 @@ def users_list_api(request):
     page_size = int(request.GET.get('page_size', 20))
     
     users = CustomUser.objects.all()
-    
+    if not _is_admin(request.user):
+        users = users.filter(Q(manager=request.user, is_importer=True) | Q(pk=request.user.pk))
+
     if search_query:
         users = users.filter(
             Q(email__icontains=search_query) |
@@ -118,6 +154,7 @@ def users_list_api(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def indicator_submissions_api(request):
     """Get paginated list of indicator submissions with filtering"""
     status_filter = request.GET.get('status', '')
@@ -160,6 +197,7 @@ def indicator_submissions_api(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def data_submissions_api(request):
     """Get paginated list of data submissions with filtering"""
     status_filter = request.GET.get('status', '')
@@ -202,6 +240,7 @@ def data_submissions_api(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsManagerOrAdmin])
 def category_assignments_api(request):
     """Get paginated list of category assignments"""
     page = int(request.GET.get('page', 1))
@@ -232,6 +271,7 @@ def category_assignments_api(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsManagerOrAdmin])
 def unassigned_categories_api(request):
     """Get list of categories not assigned to any manager with optional filtering"""
     topic_id = request.GET.get('topic_id')
@@ -253,6 +293,7 @@ def unassigned_categories_api(request):
 
 
 @api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def create_importer_api(request):
     """Allow a category manager to create an importer, or admin to create a category manager."""
     if not request.user.is_authenticated:
@@ -341,6 +382,10 @@ def update_user_api(request, pk):
     """Update user information and category assignments."""
     user = get_object_or_404(CustomUser, pk=pk)
     
+    # Only a superuser changes a superuser: otherwise a lesser account could set an administrator's password.
+    if user.is_superuser and not request.user.is_superuser:
+        return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
     # Permission check: superuser/admin can edit anyone, manager can edit their importers
     if not request.user.is_superuser and not request.user.is_staff:
         if not (request.user.is_category_manager and user.manager == request.user):
@@ -402,6 +447,7 @@ def update_user_api(request, pk):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def recent_submissions_api(request):
     """Get recent indicator and data submissions for dashboard"""
     limit = int(request.GET.get('limit', 5))
@@ -441,6 +487,7 @@ def recent_submissions_api(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def recent_table_data_submissions_api(request):
     """
     Get recent cell-level edits (unverified data points) for the dashboard.
@@ -526,6 +573,7 @@ def recent_table_data_submissions_api(request):
 
 
 @api_view(['POST'])
+@permission_classes([IsManagerOrAdmin])
 def approve_all_submissions_api(request):
     """Approve all pending submissions of a specific type (indicator or data)"""
     submission_type = request.data.get('type')
@@ -576,6 +624,7 @@ def approve_all_submissions_api(request):
 
 
 @api_view(['POST'])
+@permission_classes([IsManagerOrAdmin])
 def approve_submission_api(request):
     """Approve a submission (indicator or data)"""
     submission_type = request.data.get('type')
@@ -588,6 +637,9 @@ def approve_submission_api(request):
     else:
         return Response({'error': 'Invalid submission type'}, status=status.HTTP_400_BAD_REQUEST)
     
+    if not _may_review(request.user, submission):
+        return Response({'error': 'This submission is not yours to review.'}, status=status.HTTP_403_FORBIDDEN)
+
     submission.status = 'approved'
     submission.verified_by = request.user
     submission.verified_at = timezone.now()
@@ -943,6 +995,7 @@ def _import_data_submission_to_db(submission: DataSubmission):
 
 
 @api_view(['POST'])
+@permission_classes([IsAuthenticated])
 @transaction.atomic
 def submit_bulk_data_api(request):
     if not request.user.is_importer:
@@ -1100,6 +1153,7 @@ def submit_bulk_data_api(request):
 
 
 @api_view(['POST'])
+@permission_classes([IsManagerOrAdmin])
 def decline_submission_api(request):
     """Decline a submission (indicator or data)"""
     submission_type = request.data.get('type')
@@ -1112,6 +1166,9 @@ def decline_submission_api(request):
     else:
         return Response({'error': 'Invalid submission type'}, status=status.HTTP_400_BAD_REQUEST)
     
+    if not _may_review(request.user, submission):
+        return Response({'error': 'This submission is not yours to review.'}, status=status.HTTP_403_FORBIDDEN)
+
     submission.status = 'declined'
     submission.verified_by = request.user
     submission.verified_at = timezone.now()
@@ -1134,6 +1191,7 @@ def decline_submission_api(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def indicators_list_api(request):
     """Get list of indicators for importer to submit data for"""
     category_id = request.GET.get('category_id')
@@ -1157,6 +1215,7 @@ def indicators_list_api(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def sample_template_api(request):
     """Return a downloadable sample Excel file for annual/quarter/month data submissions.
 
@@ -1277,6 +1336,7 @@ def sample_template_api(request):
 
 
 @api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def submit_indicator_api(request):
     """Submit a new indicator for approval"""
     if not request.user.is_importer:
@@ -1368,6 +1428,7 @@ def submit_indicator_api(request):
 
 
 @api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def submit_data_api(request):
     """Submit data for an existing indicator"""
     if not request.user.is_importer:
@@ -1599,6 +1660,7 @@ def _preview_excel_file(file_field, max_rows: int = 20):
 
 
 class AnnualSidebarList(APIView):
+    permission_classes = [IsAuthenticated]
     PAGE_SIZE = 10
 
     def get(self, request):
@@ -1636,6 +1698,7 @@ class AnnualSidebarList(APIView):
 
 
 class QuarterlySidebarList(APIView):
+    permission_classes = [IsAuthenticated]
     PAGE_SIZE = 1  # one year per page
 
     def get(self, request):
@@ -1687,6 +1750,7 @@ class QuarterlySidebarList(APIView):
 
 
 class MonthlySidebarList(APIView):
+    permission_classes = [IsAuthenticated]
     PAGE_SIZE = 1  # one year per page
 
     def get(self, request):
@@ -1739,6 +1803,7 @@ class MonthlySidebarList(APIView):
 
 
 class WeeklySidebarList(APIView):
+    permission_classes = [IsAuthenticated]
     PAGE_SIZE = 5  # show 5 weeks per page
 
     def get(self, request):
@@ -1821,6 +1886,7 @@ class WeeklySidebarList(APIView):
 
 
 class DailySidebarList(APIView):
+    permission_classes = [IsAuthenticated]
     PAGE_SIZE = 10  # show 10 days per page
 
     def get(self, request):
@@ -1876,7 +1942,7 @@ class DailySidebarList(APIView):
 # Category Assignments
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdmin])
 def create_category_assignment_api(request):
     manager_id = request.data.get('manager_id')
     category_id = request.data.get('category_id')
@@ -1944,7 +2010,7 @@ def create_category_assignment_api(request):
     return Response(data, status=status.HTTP_201_CREATED)
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdmin])
 def update_category_assignment_api(request, pk):
     try:
         assignment = CategoryAssignment.objects.get(pk=pk)
@@ -1999,7 +2065,7 @@ def update_category_assignment_api(request, pk):
 
 
 @api_view(['DELETE'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdmin])
 def delete_category_assignment_api(request, pk):
     try:
         assignment = CategoryAssignment.objects.get(pk=pk)

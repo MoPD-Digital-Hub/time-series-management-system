@@ -1,0 +1,147 @@
+{% load static %}
+{% comment %}
+An indicator's detail page, shared by Data Management and the main data view.
+Pass `manage=True` in Data Management (the Edit button then shows when the view sets `can_edit`), and `explorer_url`, the Data Explorer of
+that area. Needs `indicator` and `series` (Base/indicator_series.py) in the context.
+Behaviour: static/assets/js/indicator_page.js. Styles: static/assets/css/indicator.css.
+{% endcomment %}
+<link rel="stylesheet" href="{% static 'assets/css/indicator.css' %}?v=3">
+{% if manage %}
+<link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+<script src="{% static 'assets/js/modal_form.js' %}?v=3" defer></script>
+{% endif %}
+
+<article class="ind" id="indicator-detail" data-indicator-id="{{ indicator.id }}">
+
+    <header class="ind-head">
+        <div class="ind-title">
+            <h1>{{ indicator.title_ENG }}</h1>
+            {% if indicator.title_AMH %}<p class="ind-amh" lang="am">{{ indicator.title_AMH }}</p>{% endif %}
+            <ul class="ind-tags">
+                {% if indicator.code %}<li class="is-code">{{ indicator.code }}</li>{% endif %}
+                <li class="{% if indicator.status == 'active' %}is-ok{% else %}is-wait{% endif %}">{{ indicator.get_status_display }}</li>
+                {% if indicator.frequency %}<li>{{ indicator.get_frequency_display|capfirst }}</li>{% endif %}
+                {% if not indicator.is_verified %}<li class="is-wait">Not verified</li>{% endif %}
+                {% for cat in indicator.for_category.all %}<li>{{ cat.name_ENG }}</li>{% endfor %}
+            </ul>
+        </div>
+        <div class="ind-actions">
+            <a href="{{ explorer_url }}?ind={{ indicator.id }}" class="ind-btn">Compare in Data Explorer</a>
+            {% if manage %}
+            {% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %}
+            <a href="{% url 'data_entry' %}?indicators={{ indicator.id }}" class="ind-btn">Enter data</a>
+            {% endif %}
+            {% if can_edit %}
+            <a href="{% url 'edit_indicator_page' indicator.id %}" class="ind-btn is-primary" data-edit-indicator>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg>
+                Edit
+            </a>
+            {% endif %}
+            {% endif %}
+        </div>
+    </header>
+
+    {% if indicator.description %}<p class="ind-desc">{{ indicator.description }}</p>{% endif %}
+
+    <dl class="ind-latest" id="ind-latest" hidden></dl>
+
+    <section class="ind-panel" aria-labelledby="ind-values">
+        <div class="ind-panel-head">
+            <h2 id="ind-values">Values</h2>
+            <div class="ind-modes" role="radiogroup" aria-label="Frequency">
+                <label><input type="radio" name="ind-mode" value="annual"><span>Yearly</span></label>
+                <label><input type="radio" name="ind-mode" value="quarterly"><span>Quarterly</span></label>
+                <label><input type="radio" name="ind-mode" value="monthly"><span>Monthly</span></label>
+                <label><input type="radio" name="ind-mode" value="weekly"><span>Weekly</span></label>
+                <label><input type="radio" name="ind-mode" value="daily"><span>Daily</span></label>
+            </div>
+        </div>
+
+        <div class="ind-empty" id="ind-empty" hidden>
+            <strong>No verified values yet</strong>
+            <span>Values appear here once they have been entered and verified.</span>
+        </div>
+
+        <div id="ind-body" hidden>
+            <div class="ind-legend">
+                <span><i class="is-value"></i>Performance</span>
+                <span id="ind-legend-target"><i class="is-target"></i>Target</span>
+                <span class="ind-unit" id="ind-unit"></span>
+            </div>
+            <div class="ind-chart" id="ind-chart"></div>
+
+            <div class="ind-table-wrap" tabindex="0" role="region" aria-label="All values, newest first">
+                <table class="ind-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Period</th>
+                            <th scope="col" class="num">Performance</th>
+                            <th scope="col" class="num">Target</th>
+                            <th scope="col" class="num">Of target</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ind-rows"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="ind-panel" aria-labelledby="ind-about">
+        <div class="ind-panel-head"><h2 id="ind-about">About this indicator</h2></div>
+        <div class="ind-about">
+            <div>
+                <h3>Measurement</h3>
+                <dl>
+                    <div><dt>Unit, annual</dt><dd>{{ indicator.measurement_units|default:"Not set" }}</dd></div>
+                    <div><dt>Unit, quarterly</dt><dd>{{ indicator.measurement_units_quarter|default:"Not set" }}</dd></div>
+                    <div><dt>Unit, monthly</dt><dd>{{ indicator.measurement_units_month|default:"Not set" }}</dd></div>
+                    <div><dt>Data type</dt><dd>{{ indicator.get_data_type_display|default:"Not set" }}</dd></div>
+                    <div><dt>Frequency</dt><dd>{{ indicator.get_frequency_display|default:"Not set"|capfirst }}</dd></div>
+                    <div><dt>A good result is</dt><dd>{{ indicator.get_kpi_characteristics_display|default:"Not set" }}</dd></div>
+                </dl>
+            </div>
+            <div>
+                <h3>Source and coverage</h3>
+                <dl>
+                    <div><dt>Source</dt><dd>{{ indicator.source|default:"Not set" }}</dd></div>
+                    <div><dt>Methodology</dt><dd>{{ indicator.methodology|default:"Not set" }}</dd></div>
+                    <div><dt>Responsible entity</dt><dd>{{ indicator.responsible_entity|default:"Not set" }}</dd></div>
+                    <div><dt>Collection instrument</dt><dd>{{ indicator.collection_Instrument|default:"Not set" }}</dd></div>
+                    <div><dt>Disaggregation</dt><dd>{{ indicator.disaggregation_dimensions|default:"Not set" }}</dd></div>
+                    <div><dt>Time coverage</dt><dd>{% if indicator.time_coverage_start_year or indicator.time_coverage_end_year %}{{ indicator.time_coverage_start_year.year_EC|default:"…" }} to {{ indicator.time_coverage_end_year.year_EC|default:"…" }} E.C.{% else %}Not set{% endif %}</dd></div>
+                </dl>
+            </div>
+            <div>
+                <h3>Classification</h3>
+                <dl>
+                    <div><dt>Categories</dt><dd>{% for cat in indicator.for_category.all %}{{ cat.name_ENG }}{% if not forloop.last %}, {% endif %}{% empty %}Not set{% endfor %}</dd></div>
+                    <div><dt>Parent indicator</dt><dd>{% if indicator.parent %}<a href="../{{ indicator.parent.id }}/">{{ indicator.parent.title_ENG }}</a>{% else %}None{% endif %}</dd></div>
+                    <div><dt>Sub-indicators</dt><dd>{% for child in indicator.children.all %}<a href="../{{ child.id }}/">{{ child.title_ENG }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</dd></div>
+                    <div><dt>Tags</dt><dd>{{ indicator.tags|default:"Not set" }}</dd></div>
+                    <div><dt>SDG link</dt><dd>{% if indicator.sdg_link %}<a href="{{ indicator.sdg_link }}" target="_blank" rel="noopener">{{ indicator.sdg_link }}</a>{% else %}Not set{% endif %}</dd></div>
+                </dl>
+            </div>
+            <div>
+                <h3>Record</h3>
+                <dl>
+                    <div><dt>Code</dt><dd>{{ indicator.code|default:"Not set" }}</dd></div>
+                    <div><dt>Status</dt><dd>{{ indicator.get_status_display }}</dd></div>
+                    <div><dt>Version</dt><dd>{{ indicator.version }}</dd></div>
+                    <div><dt>Rank</dt><dd>{{ indicator.rank }}</dd></div>
+                    <div><dt>Verified</dt><dd>{{ indicator.is_verified|yesno:"Yes,No" }}</dd></div>
+                    <div><dt>Public</dt><dd>{{ indicator.is_public|yesno:"Yes,No" }}</dd></div>
+                    <div><dt>On the dashboard</dt><dd>{{ indicator.is_dashboard_visible|yesno:"Yes,No" }}</dd></div>
+                    <div><dt>Main parent</dt><dd>{{ indicator.main_parent|yesno:"Yes,No" }}</dd></div>
+                    <div><dt>Created</dt><dd>{{ indicator.created_at|date:"j M Y"|default:"Not recorded" }}</dd></div>
+                    <div><dt>Last updated</dt><dd>{{ indicator.updated_at|date:"j M Y" }}</dd></div>
+                </dl>
+            </div>
+        </div>
+        {% if indicator.image %}
+        <figure class="ind-image"><img src="{{ indicator.image.url }}" alt="Image attached to {{ indicator.title_ENG }}" loading="lazy"></figure>
+        {% endif %}
+    </section>
+</article>
+
+{{ series|json_script:"indicator-series" }}
+<script src="{% static 'assets/js/indicator_page.js' %}?v=3" defer></script>

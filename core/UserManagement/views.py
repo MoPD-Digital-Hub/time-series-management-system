@@ -19,7 +19,6 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.db.models import Count
-from urllib.parse import urlencode
 
 # Create your views here.
 
@@ -92,6 +91,10 @@ def user_management_dashboard(request):
 
 @login_required
 def users_list(request):
+    # Without this any signed-in account, with no role at all, could read every user's name and email.
+    if not (request.user.is_superuser or request.user.is_staff or request.user.is_category_manager):
+        messages.error(request, 'Access denied. Only administrators and category managers can manage users.')
+        return render(request, 'usermanagement/access_denied.html', status=403)
     search_query = request.GET.get('search', '')
     role_filter = request.GET.get('role', '')
     page_number = int(request.GET.get('page', 1))
@@ -279,25 +282,8 @@ def login_view(request):
 
 
 def logout_view(request):
-    """Log out from Django and Keycloak, then return to the login page."""
-    oidc_id_token = request.session.get("oidc_id_token")
+    """Log out, then return to the login page."""
     auth_logout(request)
-    oidc_logout_endpoint = getattr(settings, "OIDC_OP_LOGOUT_ENDPOINT", "")
-
-    if oidc_logout_endpoint:
-        post_logout_redirect_uri = getattr(
-            settings,
-            "OIDC_POST_LOGOUT_REDIRECT_URI",
-            request.build_absolute_uri("/user-management/login/"),
-        )
-        params = {
-            "client_id": settings.OIDC_RP_CLIENT_ID,
-            "post_logout_redirect_uri": post_logout_redirect_uri,
-        }
-        if oidc_id_token:
-            params["id_token_hint"] = oidc_id_token
-        return redirect(f"{oidc_logout_endpoint}?{urlencode(params)}")
-
     return redirect("user_management_login")
 
 @login_required
@@ -507,6 +493,11 @@ def review_table_data(request):
 
 @login_required
 def documents_list(request):
+    if request.method == 'POST' and not (
+        request.user.is_superuser or request.user.is_staff or request.user.is_category_manager or request.user.is_importer
+    ):
+        messages.error(request, 'Access denied. Your account cannot upload documents.')
+        return render(request, 'usermanagement/access_denied.html', status=403)
     if request.method == 'POST':
         form = DocumentForm(request.POST, request.FILES)
         if form.is_valid():
@@ -542,6 +533,9 @@ def documents_list(request):
 
 @login_required
 def delete_document(request, id):
+    if not (request.user.is_superuser or request.user.is_staff or request.user.is_category_manager):
+        messages.error(request, 'Access denied. Only administrators and category managers can delete documents.')
+        return render(request, 'usermanagement/access_denied.html', status=403)
     document = get_object_or_404(Document, id=id)
     document.delete()
     messages.success(request, 'Document deleted successfully.')

@@ -1,3 +1,4 @@
+from Base.indicator_series import indicator_series
 from django.shortcuts import render , HttpResponse, get_object_or_404
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
@@ -225,6 +226,7 @@ def indicator_view(request, indicator_id):
     context = {
         'indicator': indicator,
         'topics': topics,
+        'series': indicator_series(indicator),
     }
     return render(request, 'base/indicator_view.html', context)
 
@@ -355,10 +357,11 @@ def climate_dashboard(request):
     Climate Dashboard combining analytics and document-based knowledge management.
     """
     # Get or create Climate topic
-    climate_topic = Topic.objects.get(
-        title_ENG__iexact='Climate'
-    )
-    
+    climate_topic = Topic.objects.filter(title_ENG__iexact='Climate').first()
+    if climate_topic is None:
+        # No Climate topic yet: say so on the page instead of failing.
+        return render(request, 'base/climate_empty.html')
+
     # Get categories for climate topic
     categories = Category.objects.filter(topic=climate_topic, is_deleted=False).order_by('rank')
     
@@ -511,7 +514,7 @@ def users_list_climate(request):
 @login_required
 def climate_review_table_data(request):
     if not (request.user.is_category_manager or request.user.is_superuser):
-         return render(request, 'usermanagement/access_denied_climate.html') 
+         return render(request, 'usermanagement/climate_access_denied.html') 
     return render(request, 'usermanagement/review_table_data_climate.html')
 
 
@@ -694,8 +697,8 @@ def add_content(request):
 
 @login_required
 def list_indicators(request):
-    climate_topic = Topic.objects.get(title_ENG__iexact='Climate')
-    indicators = Indicator.objects.filter(for_category__topic=climate_topic).distinct().order_by('rank')
+    # No Climate topic yet is an empty list, not a server error.
+    indicators = Indicator.objects.filter(for_category__topic__title_ENG__iexact='Climate').distinct().order_by('rank')
     
     paginator = Paginator(indicators, 10)  # 10 indicators per page
     page_number = request.GET.get('page')
@@ -822,8 +825,7 @@ def add_indicator_climate(request):
 
 @login_required
 def list_categories(request):
-    climate_topic = Topic.objects.get(title_ENG__iexact='Climate')
-    categories = Category.objects.filter(topic=climate_topic).distinct().order_by('rank')
+    categories = Category.objects.filter(topic__title_ENG__iexact='Climate').distinct().order_by('rank')
     
     paginator = Paginator(categories, 10)  # 10 indicators per page
     page_number = request.GET.get('page')
@@ -834,25 +836,6 @@ def list_categories(request):
         'page_obj': page_obj,
         'form' : form
     })
-
-@login_required
-def add_indicator_climate(request):
-    climate_topic, created = Topic.objects.get_or_create(
-        title_ENG__iexact='Climate',
-        defaults={
-            'title_ENG': 'Climate',
-            'title_AMH': 'አየር ንብከት',
-            'is_dashboard': True,
-            'rank': 1
-        }
-    )
-
-
-    return render(request,'usermanagement/add_categories_climate.html',
-        {
-            
-        }
-    )
 
 
 

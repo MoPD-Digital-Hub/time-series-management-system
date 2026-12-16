@@ -1,151 +1,107 @@
 {% load static %}
-{% include 'base/common/head.html' %}
-
-<style>
-    /* Premium Background Card Styling */
-    .topic-grid-card {
-        border: none;
-        border-radius: 20px;
-        transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-        background: #fff;
-        position: relative;
-        overflow: hidden;
-        min-height: 380px;
-        display: flex;
-        flex-direction: column;
-    }
-
-    /* Background Image Handling */
-    .card-bg-image {
-        position: absolute;
-        top: 0; left: 0; width: 100%; height: 100%;
-        background-size: cover;
-        background-position: center;
-        transition: transform 0.6s ease;
-        z-index: 1;
-    }
-
-    /* Darker Gradient Overlay for Text Readability */
-    .card-overlay {
-        position: absolute;
-        top: 0; left: 0; width: 100%; height: 100%;
-        background: linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.85) 100%);
-        z-index: 2;
-    }
-
-    .topic-grid-card:hover .card-bg-image {
-        transform: scale(1.1);
-    }
-
-    .topic-grid-card:hover {
-        transform: translateY(-10px);
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2) !important;
-    }
-
-    /* Glass Content Area */
-    .card-content {
-        position: relative;
-        z-index: 3;
-        padding: 2rem;
-        margin-top: auto; /* Pushes content to the bottom */
-        color: #fff;
-    }
-
-    .glass-pill {
-        background: rgba(255, 255, 255, 0.2);
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        color: #fff;
-        font-size: 0.7rem;
-        padding: 4px 12px;
-        border-radius: 50px;
-    }
-
-    .topic-badge {
-        position: absolute;
-        top: 1.5rem;
-        left: 1.5rem;
-        z-index: 3;
-    }
-
-    .explore-btn {
-        background: #fff;
-        color: #000;
-        border: none;
-        font-weight: 600;
-        transition: 0.3s;
-    }
-
-    .explore-btn:hover {
-        background: var(--bs-primary);
-        color: #fff;
-    }
-</style>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+    <script src="{% static 'assets/js/modal_form.js' %}?v=3" defer></script>
+</head>
 
 <body>
     {% include 'data_management/common/nav.html' %}
     {% include 'data_management/common/header.html' %}
 
     <div class="pc-container">
-        <div class="pc-content">
-            <div class="d-md-flex align-items-center justify-content-between mb-5">
+        <div class="pc-content ts-page">
+
+            <div class="lp-head">
                 <div>
-                    <h2 class="fw-bold text-dark mb-1">Strategic Governance Pillars</h2>
-                    <p class="text-muted mb-0">High-level monitoring of national development and investment plan.</p>
+                    <h1>Topics</h1>
+                    <p>{{ total_count }} topic{{ total_count|pluralize }}{% if not request.user.is_superuser and request.user.is_category_manager or not request.user.is_superuser and request.user.is_importer %} with categories assigned to you{% endif %}. A topic groups the categories of one area of the national plan.</p>
                 </div>
+                {% if request.user.is_superuser %}
+                <a href="{% url 'add_topic' %}" class="lp-btn is-primary" data-modal-form>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    New topic
+                </a>
+                {% endif %}
             </div>
 
-            
-            <div class="row g-4"> 
-                {% for topic in topics %}
-                <div class="col-12 col-md-6 col-lg-4">
-                    <div class="card topic-grid-card shadow-lg">
-                        
-                        {% if topic.background_image %}
-                        <div class="card-bg-image" style="background-image: url('{{ topic.background_image.url }}');"></div>
-                        {% else %}
-                        <div class="card-bg-image" style="background-image: url('{% static 'assets/images/default-topic.jpg' %}');"></div>
-                        {% endif %}
-                        
-                        <div class="card-overlay"></div>
-
-                        <div class="topic-badge">
-                            <span class="glass-pill text-uppercase fw-bold" style="letter-spacing: 1px;">
-                                <i class="fas fa-fingerprint me-1"></i> Pillar {{ forloop.counter }}
-                            </span>
-                        </div>
-
-                        <div class="card-content">
-                            <h3 class="fw-bold mb-2">{{ topic.title_ENG }}</h3>
-                            <p class="small opacity-75 mb-4">
-                                {{ topic.description|default:"Strategic monitoring area for climate resilience and environmental sustainability."|truncatechars:120 }}
-                            </p>
-
-                            <div class="mb-4">
-                                <div class="d-flex flex-wrap gap-2">
-                                    {% for cat in topic.categories.all %}
-                                        <span class="glass-pill">{{ cat.name_ENG }}</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center mt-3">
-                                <span class="badge bg-success rounded-pill px-3">Active Data</span>
-                                <a href="" class="btn explore-btn rounded-pill px-4">
-                                    Explore <i class="fas fa-chevron-right ms-2 small"></i>
-                                </a>
-                            </div>
-                        </div>
+            <div class="lp-panel">
+                <form method="get" class="lp-filters" role="search">
+                    <div class="lp-search">
+                        <label class="visually-hidden" for="lp-q">Search topics</label>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                        <input type="search" id="lp-q" name="q" value="{{ query }}" placeholder="Search by name" autocomplete="off">
                     </div>
+                    <button type="submit" class="lp-btn">Search</button>
+                    {% if query %}<a href="{% url 'data_topics' %}" class="lp-clear">Clear search</a>{% endif %}
+                    <span class="lp-count">{% if query %}{{ topic_count }} of {{ total_count }} shown{% endif %}</span>
+                </form>
+
+                {% if topics %}
+                <div class="lp-table-wrap">
+                    <table class="lp-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Topic</th>
+                                <th scope="col" class="hide-narrow">Categories</th>
+                                <th scope="col" class="num">Indicators</th>
+                                <th scope="col" class="lp-progress-cell hide-narrow">Reported for {% if current_year %}{{ current_year.year_EC }} E.C.{% else %}this year{% endif %}</th>
+                                <th scope="col"><span class="visually-hidden">Open</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for topic in topics %}
+                            <tr>
+                                <td class="lp-main">
+                                    <a href="{% url 'data_categories' %}?topic={{ topic.id }}">{{ topic.title_ENG }}</a>{% if topic.is_initiative %}<span class="lp-tag">Initiative</span>{% endif %}
+                                    {% if topic.title_AMH and topic.title_AMH != topic.title_ENG %}<span class="lp-sub" lang="am">{{ topic.title_AMH }}</span>{% endif %}
+                                    {% if topic.description %}<span class="lp-desc">{{ topic.description|truncatechars:140 }}</span>{% endif %}
+                                </td>
+                                <td class="hide-narrow">
+                                    {% if topic.shown_categories %}
+                                    <div class="lp-links">
+                                        {% for cat in topic.shown_categories %}<a href="{% url 'data_indicators' %}?category={{ cat.id }}">{{ cat.name_ENG }}</a>{% endfor %}
+                                    </div>
+                                    {% else %}<span class="lp-sub">No categories yet</span>{% endif %}
+                                </td>
+                                <td class="num">{{ topic.indicator_total }}</td>
+                                <td class="lp-progress-cell hide-narrow">
+                                    {% if topic.indicator_total %}
+                                    <div class="lp-progress-row">
+                                        <span class="lp-progress{% if topic.reported == topic.indicator_total %} is-done{% endif %}" aria-hidden="true"><span style="width: {{ topic.reported_percent }}%"></span></span>
+                                        <small>{{ topic.reported }} of {{ topic.indicator_total }}</small>
+                                    </div>
+                                    {% else %}<span class="lp-sub">No indicators yet</span>{% endif %}
+                                </td>
+                                <td class="num">
+                                    {% if request.user.is_superuser %}
+                                    <span class="lp-actions"><a href="{% url 'edit_topic' topic.id %}" data-modal-form title="Edit topic" aria-label="Edit {{ topic.title_ENG }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg></a></span>
+                                    {% endif %}
+                                    <a href="{% url 'data_categories' %}?topic={{ topic.id }}" class="lp-row-link" aria-label="View the categories in {{ topic.title_ENG }}">View categories <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
-                {% empty %}
-                <div class="col-12">
-                    <div class="text-center py-5">
-                        <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
-                        <h4 class="text-muted">No topics found in your assignment.</h4>
-                    </div>
+                {% else %}
+                <div class="lp-empty">
+                    {% if query %}
+                    <strong>No topic matches that search</strong>
+                    <span>Try a different name.</span>
+                    <a href="{% url 'data_topics' %}" class="lp-btn">Clear search</a>
+                    {% elif not request.user.is_superuser and request.user.is_category_manager or not request.user.is_superuser and request.user.is_importer %}
+                    <strong>No topics are assigned to you yet</strong>
+                    <span>You see a topic once one of its categories is assigned to you under User Management.</span>
+                    {% else %}
+                    <strong>No topics yet</strong>
+                    <span>{% if request.user.is_superuser %}Create the first one with "New topic".{% else %}Topics are created by an administrator.{% endif %}</span>
+                    {% endif %}
                 </div>
-                {% endfor %}
+                {% endif %}
             </div>
 
         </div>
@@ -154,3 +110,4 @@
     {% include 'data_management/common/footer.html' %}
     {% include 'data_management/common/js.html' %}
 </body>
+</html>

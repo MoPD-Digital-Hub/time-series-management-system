@@ -1,170 +1,111 @@
 {% load static %}
-{% include 'base/common/head.html' %}
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/projects.css' %}?v=3">
+    <script src="{% static 'assets/js/modal_form.js' %}?v=3" defer></script>
+</head>
 
 <body>
     {% include 'data_management/common/nav.html' %}
     {% include 'data_management/common/header.html' %}
-   
 
-    <style>
-    /* Consistent Dashboard Theme */
-    .pc-container { background-color: #f4f7fa; min-height: 100vh; padding-top: 1.5rem; }
-    
-    /* Stats or Header Card */
-    .dashboard-card {
-        background: #fff;
-        border: none;
-        border-radius: 15px;
-        box-shadow: 0 4px 20px 0 rgba(0,0,0,0.05);
-        padding: 1.5rem;
-        margin-bottom: 2rem;
-    }
+    <div class="pc-container">
+        <div class="pc-content ts-page">
 
-    /* Table Styling */
-    .project-table thead th {
-        background-color: #f8f9fa;
-        color: #8898aa;
-        text-transform: uppercase;
-        font-size: 0.8rem;
-        font-weight: 600;
-        padding: 1rem;
-        border-bottom: 1px solid #e9ecef;
-    }
-
-    .project-table tbody td {
-        padding: 1rem;
-        vertical-align: middle;
-        color: #525f7f;
-    }
-
-    /* Action Icon Styling */
-    .btn-icon {
-        width: 32px;
-        height: 32px;
-        padding: 0;
-        line-height: 32px;
-        border-radius: 8px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.2s;
-        border: none;
-    }
-
-    .btn-icon:hover { transform: translateY(-2px); }
-    
-    .bg-soft-primary { background-color: #e7f1ff; color: #0d6efd; }
-    .bg-soft-warning { background-color: #fff8e6; color: #ffc107; }
-    .bg-soft-info { background-color: #e1f5fe; color: #03a9f4; }
-
-    /* Custom Title Style */
-    .project-title {
-        font-weight: 600;
-        color: #32325d;
-        text-decoration: none;
-    }
-    .project-title:hover { color: #5e72e4; }
-</style>
-
-<div class="pc-container">
-    <div class="pc-content">
-        <div class="container-fluid">
-            <div class="row justify-content-center">
-                <div class="col-lg-11">
-                    
-                    {% include 'data_management/common/messages.html' %}
-
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <div>
-                            <h3 class="fw-bold mb-0">Project Directory</h3>
-                            <p class="text-muted small">Manage and oversee all main project instances</p>
-                        </div>
-                        <a href="{% url 'add_project' %}" class="btn btn-primary px-4 shadow-sm border-0" style="border-radius: 10px;">
-                            <i class="fa fa-plus-circle me-2"></i> Add Instance
-                        </a>
-                    </div>
-
-                    <div class="dashboard-card">
-                        <div class="table-responsive">
-                            <table class="table project-table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th class="text-center" style="width: 5%">#</th>
-                                        <th style="width: 30%">Project Name</th>
-                                        <th style="width: 45%">Description</th>
-                                        <th class="text-end" style="width: 20%">Management</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for project in projects %}
-                                    <tr>
-                                        <td class="text-center text-muted fw-bold">{{ forloop.counter }}</td>
-                                        <td>
-                                            <a href="{% url 'sub_projects_data_management' project.id %}" class="project-title">
-                                                {{ project.title_ENG }}
-                                            </a>
-                                        </td>
-                                        <td>
-                                            <span class="text-muted small">
-                                                {{ project.description|default:"No description provided."|truncatechars:120 }}
-                                            </span>
-                                        </td>
-                                        <td class="text-end">
-                                            <a href="{% url 'sub_projects_data_management' project.id %}" 
-                                               class="btn-icon bg-soft-info me-2" 
-                                               data-bs-toggle="tooltip" title="View Sub-Projects">
-                                                <i class="fa fa-list-ul"></i>
-                                            </a>
-                                            <a href="{% url 'edit_project' project.id %}" 
-                                               class="btn-icon bg-soft-warning" 
-                                               data-bs-toggle="tooltip" title="Edit Details">
-                                                <i class="fa fa-pencil-alt"></i>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                    {% empty %}
-                                    <tr>
-                                        <td colspan="4" class="text-center py-5">
-                                            <div class="text-muted">
-                                                <i class="fa fa-folder-open fa-3x mb-3 opacity-20"></i>
-                                                <p>No projects found. Click "Add Instance" to start.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
+            <div class="lp-head">
+                <div>
+                    <h1>Projects</h1>
+                    <p>{{ total_count }} project{{ total_count|pluralize }}{% if not can_manage %} assigned to you{% endif %}. Each holds the sub-projects whose progress is reported.</p>
                 </div>
+                {% if can_manage %}
+                <a href="{% url 'add_project' %}" class="lp-btn is-primary" data-modal-form>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    New project
+                </a>
+                {% endif %}
             </div>
+
+            <div class="lp-panel">
+                <form method="get" class="lp-filters" role="search">
+                    <div class="lp-search">
+                        <label class="visually-hidden" for="pf-q">Search projects</label>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                        <input type="search" id="pf-q" name="q" value="{{ query }}" placeholder="Search by name or description" autocomplete="off">
+                    </div>
+                    <button type="submit" class="lp-btn">Search</button>
+                    {% if query %}<a href="{% url 'projects_data_management' %}" class="lp-clear">Clear search</a>{% endif %}
+                    <span class="lp-count">{% if query %}{{ projects|length }} of {{ total_count }} shown{% endif %}</span>
+                </form>
+
+                {% if projects %}
+                <div class="lp-table-wrap">
+                    <table class="lp-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Project</th>
+                                <th scope="col" class="hide-narrow">About</th>
+                                <th scope="col" class="num">Sub-projects</th>
+                                <th scope="col" class="hide-narrow">Filled in by</th>
+                                <th scope="col" class="hide-narrow">Updated</th>
+                                <th scope="col"><span class="visually-hidden">Open</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for project in projects %}
+                            <tr>
+                                <td class="lp-main">
+                                    <a href="{% url 'sub_projects_data_management' project.id %}">{{ project.title_ENG }}</a>
+                                    {% if project.title_AMH and project.title_AMH != project.title_ENG %}<span class="lp-sub" lang="am">{{ project.title_AMH }}</span>{% endif %}
+                                </td>
+                                <td class="hide-narrow"><span class="pf-about">{{ project.description|default:"No description yet"|truncatechars:140 }}</span></td>
+                                <td class="num">{{ project.sub_count }}</td>
+                                <td class="hide-narrow">
+                                    {% with people=project.managers.all %}
+                                    {% if people %}{{ people.0.get_full_name|default:people.0.email }}{% if people|length > 1 %} <span class="lp-sub">and {{ people|length|add:"-1" }} more</span>{% endif %}
+                                    {% else %}<span class="lp-sub">Project managers only</span>{% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td class="hide-narrow pf-when"><time datetime="{{ project.updated|date:'c' }}">{{ project.updated|date:"j M Y" }}</time></td>
+                                <td class="num">
+                                    {% if can_manage %}
+                                    <span class="lp-actions"><a href="{% url 'edit_project' project.id %}" data-modal-form title="Edit project" aria-label="Edit {{ project.title_ENG }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg></a></span>
+                                    {% endif %}
+                                    <a href="{% url 'sub_projects_data_management' project.id %}" class="lp-row-link" aria-label="Open the sub-projects of {{ project.title_ENG }}">
+                                        Open
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="lp-empty">
+                    {% if query %}
+                    <strong>No project matches this search</strong>
+                    <span>Try a different name.</span>
+                    <a href="{% url 'projects_data_management' %}" class="lp-btn">Clear search</a>
+                    {% elif can_manage %}
+                    <strong>No projects yet</strong>
+                    <span>Create the first one, then add its sub-projects.</span>
+                    <a href="{% url 'add_project' %}" class="lp-btn is-primary" data-modal-form>New project</a>
+                    {% else %}
+                    <strong>No projects are assigned to you yet</strong>
+                    <span>An administrator assigns projects under User Management.</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
         </div>
     </div>
-</div>
 
     {% include 'data_management/common/footer.html' %}
     {% include 'data_management/common/js.html' %}
-
 </body>
-
- 
-  <script>
-    $(document).ready(function () {
-
-        $(".btn-delete").on('click', function () {
-
-            const buttonData = $(this).data()
-            $("#deleteProjectAnchor").attr("href", `/user-admin/delete_project/${buttonData.id}`)
-            $("#deleteProject").html(`Are you sure you want to delete <div> <code> ${buttonData.name}</code>? </div> `)
-          })
-
-
- 
-
-
-    })
-  </script>
-
 </html>

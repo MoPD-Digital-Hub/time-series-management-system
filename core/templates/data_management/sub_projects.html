@@ -1,169 +1,113 @@
 {% load static %}
-{% include 'base/common/head.html' %}
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/projects.css' %}?v=3">
+    <script src="{% static 'assets/js/modal_form.js' %}?v=3" defer></script>
+</head>
 
 <body>
-    
     {% include 'data_management/common/nav.html' %}
     {% include 'data_management/common/header.html' %}
- <style>
-    /* Modern Dashboard Styling */
-    .pc-container { background-color: #f8f9fa; min-height: 100vh; padding-top: 2rem; }
-    
-    .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1.5rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid #dee2e6;
-    }
 
-    .project-card {
-        background: #fff;
-        border: none;
-        border-radius: 12px;
-        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-        padding: 1.5rem;
-    }
+    <div class="pc-container">
+        <div class="pc-content ts-page">
 
-    .table thead th {
-        background-color: #f8f9fa;
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        letter-spacing: 0.05em;
-        font-weight: 700;
-        color: #6c757d;
-        border-top: none;
-    }
-
-    .badge-regional {
-        font-size: 0.8rem;
-        padding: 0.4em 0.8em;
-        border-radius: 6px;
-    }
-
-    /* Floating Action Button for mobile feel */
-    .btn-add-new {
-        border-radius: 8px;
-        padding: 0.5rem 1.25rem;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .action-btns .btn {
-        margin: 0 2px;
-        border-radius: 6px;
-    }
-
-    /* Better Modal forms */
-    .modal-content { border-radius: 15px; border: none; }
-    .modal-header { border-bottom: 1px solid #f1f1f1; }
-    .modal-footer { border-top: 1px solid #f1f1f1; }
-</style>
-
-<div class="pc-container">
-    <div class="pc-content">
-        <div class="container-fluid">
-            <div class="row justify-content-center">
-                <div class="col-xl-11">
-                    
-                    <div class="page-header">
-                        <div>
-                            <nav aria-label="breadcrumb">
-                                <ol class="breadcrumb mb-1">
-                                    <li class="breadcrumb-item"><a href="{% url "projects_data_management" %}">Projects</a></li>
-                                    <li class="breadcrumb-item active">Sub Instances</li>
-                                </ol>
-                            </nav>
-                            <h2 class="fw-bold text-dark mb-0">{{ parent_project.title_ENG }}</h2>
-                        </div>
-                        <a href="{% url 'manage_sub_project' parent_project.id %}" class="btn btn-primary btn-add-new shadow-sm">
-                            <i class="fa fa-plus me-2"></i> Add Sub Instance
-                        </a>
-                    </div>
-
-                    <div class="project-card">
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle">
-                                <thead>
-                                    <tr>
-                                        <th class="ps-3">#</th>
-                                        <th>Instance Name</th>
-                                        <th>Status</th>
-                                        <th style="width: 40%;">Description</th>
-                                        <th class="text-end pe-3">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for project in projects %}
-                                    <tr>
-                                        <td class="ps-3 text-muted">{{ forloop.counter }}</td>
-                                        <td>
-                                            <span class="fw-bold text-dark" id="projectTitleENG{{project.id}}">
-                                                {{ project.title_ENG }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            {% if project.is_regional %}
-                                                <span class="badge bg-light-primary text-primary badge-regional">Regional</span>
-                                            {% else %}
-                                                <span class="badge bg-light-secondary text-secondary badge-regional">Local</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            <small class="text-muted" id="projectDescription{{project.id}}">
-                                                {{ project.description|truncatechars:100 }}
-                                            </small>
-                                        </td>
-                                        <td class="text-end pe-3 action-btns">
-                                            <a href="{% url 'detail_sub_project' project.id %}" class="btn btn-sm btn-light text-info" title="View">
-                                                <i class="fa fa-eye"></i>
-                                            </a>
-                                            <a href="{% url 'edit_sub_project' parent_project.id project.id %}" 
-                                                class="btn btn-sm btn-light text-warning" title="Edit">
-                                                    <i class="fa fa-edit"></i>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                    {% empty %}
-                                    <tr>
-                                        <td colspan="5" class="text-center py-5 text-muted">
-                                            <i class="fa fa-folder-open fa-3x mb-3 d-block opacity-25"></i>
-                                            No sub-instances found.
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
+            <a href="{% url 'projects_data_management' %}" class="pf-back">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                All projects
+            </a>
+            <div class="lp-head">
+                <div>
+                    <h1>{{ parent_project.title_ENG }}</h1>
+                    <p>{{ total_count }} sub-project{{ total_count|pluralize }}. {{ parent_project.description|truncatechars:160 }}</p>
+                </div>
+                <div class="pf-head-actions">
+                    {% if can_manage %}<a href="{% url 'edit_project' parent_project.id %}" class="lp-btn" data-modal-form>Edit project</a>{% endif %}
+                    <a href="{% url 'manage_sub_project' parent_project.id %}" class="lp-btn is-primary" data-modal-form>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                        New sub-project
+                    </a>
                 </div>
             </div>
+
+            <div class="lp-panel">
+                <form method="get" class="lp-filters" role="search">
+                    <div class="lp-search">
+                        <label class="visually-hidden" for="pf-q">Search sub-projects</label>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                        <input type="search" id="pf-q" name="q" value="{{ query }}" placeholder="Search by name or description" autocomplete="off">
+                    </div>
+                    <button type="submit" class="lp-btn">Search</button>
+                    {% if query %}<a href="{% url 'sub_projects_data_management' parent_project.id %}" class="lp-clear">Clear search</a>{% endif %}
+                    <span class="lp-count">{% if query %}{{ projects|length }} of {{ total_count }} shown{% endif %}</span>
+                </form>
+
+                {% if projects %}
+                <div class="lp-table-wrap">
+                    <table class="lp-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Sub-project</th>
+                                <th scope="col" class="hide-narrow">About</th>
+                                <th scope="col" class="lp-progress-cell hide-narrow">Record filled in</th>
+                                <th scope="col" class="hide-narrow">Updated</th>
+                                <th scope="col"><span class="visually-hidden">Open</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for project in projects %}
+                            <tr>
+                                <td class="lp-main">
+                                    <a href="{% url 'detail_sub_project' project.id %}" id="projectTitleENG{{ project.id }}">{{ project.title_ENG }}</a>{% if project.is_regional %}<span class="lp-tag">Regional</span>{% endif %}
+                                    {% if project.title_AMH and project.title_AMH != project.title_ENG %}<span class="lp-sub" lang="am">{{ project.title_AMH }}</span>{% endif %}
+                                </td>
+                                <td class="hide-narrow"><span class="pf-about" id="projectDescription{{ project.id }}">{{ project.description|default:"No description yet"|truncatechars:120 }}</span></td>
+                                <td class="lp-progress-cell hide-narrow">
+                                    {% if project.fields %}
+                                    <div class="lp-progress-row">
+                                        <span class="lp-progress{% if project.filled == project.fields %} is-done{% endif %}" aria-hidden="true"><span style="width: {{ project.filled_percent }}%"></span></span>
+                                        <small>{{ project.filled }} of {{ project.fields }} fields</small>
+                                    </div>
+                                    {% else %}
+                                    <span class="lp-sub">No record yet</span>
+                                    {% endif %}
+                                </td>
+                                <td class="hide-narrow pf-when"><time datetime="{{ project.updated|date:'c' }}">{{ project.updated|date:"j M Y" }}</time></td>
+                                <td class="num">
+                                    <span class="lp-actions"><a href="{% url 'edit_sub_project' parent_project.id project.id %}" data-modal-form title="Edit name, description and pictures" aria-label="Edit {{ project.title_ENG }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></svg></a></span>
+                                    <a href="{% url 'detail_sub_project' project.id %}" class="lp-row-link" aria-label="Open the record of {{ project.title_ENG }}">
+                                        Open record
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="lp-empty">
+                    {% if query %}
+                    <strong>No sub-project matches this search</strong>
+                    <span>Try a different name.</span>
+                    <a href="{% url 'sub_projects_data_management' parent_project.id %}" class="lp-btn">Clear search</a>
+                    {% else %}
+                    <strong>No sub-projects yet</strong>
+                    <span>Add the first one. Its record opens ready to fill in.</span>
+                    <a href="{% url 'manage_sub_project' parent_project.id %}" class="lp-btn is-primary" data-modal-form>New sub-project</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
         </div>
     </div>
-</div>
-   {% include 'data_management/common/footer.html' %}
+
+    {% include 'data_management/common/footer.html' %}
     {% include 'data_management/common/js.html' %}
-
- 
-  <script>
-    $(document).ready(function () {
-
-        $(".btn-delete").on('click', function () {
-
-            const buttonData = $(this).data()
-            $("#deleteProjectAnchor").attr("href", `/user-admin/delete_project/${buttonData.id}`)
-            $("#deleteProject").html(`Are you sure you want to delete <div> <code> ${buttonData.name}</code>? </div> `)
-          })
-
-
- 
-
-
-    })
-  </script>
-
 </body>
-
+</html>

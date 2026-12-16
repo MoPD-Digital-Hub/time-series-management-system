@@ -4,16 +4,16 @@
 {% include 'base/common/head.html' %}
 
 
+<link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
 <body>
     {% include "base/common/climate_sidebar.html" %}
-         {% include 'base/common/header.html' %}
+         {% url 'climate_dashboard' as climate_home %}{% include 'base/common/header.html' with area_name="Climate" area_url=climate_home %}
     <div class="pc-container">
-        <div class="pc-content">
-            <div class="flex flex-col sm:flex-row gap-4 sm:gap-6 mb-6">
-                <div class="flex-1 min-w-0">
-                    <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">Add Indicator</h2>
-                    <p class="text-gray-600 dark:text-gray-400 mt-1">Create a new indicator and submit it for approval.
-                    </p>
+        <div class="pc-content ts-page cl-page">
+            <div class="lp-head">
+                <div>
+                    <h1>Add Indicator</h1>
+                    <p>Propose a new climate indicator. It is reviewed before it appears in the register.</p>
                 </div>
             </div>
 

@@ -1,247 +1,199 @@
 {% load static %}
-{% include 'base/common/head.html' %}
- <!-- jQuery first -->
-    <script src="{% static 'assets/js/jquery.min.js' %}"></script>
-
-    <!-- Bootstrap Bundle -->
-    <script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
-
-    <!-- Theme scripts -->
-    <script src="{% static 'assets/js/theme.js' %}"></script>
-    <script src="{% static 'assets/js/main.js' %}"></script>
-    <script src="{% static 'assets/js/component.js' %}"></script>
-
-
-    
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/quality.css' %}?v=3">
+    <script src="{% static 'assets/js/combo_select.js' %}?v=3" defer></script>
+    <script src="{% static 'assets/js/quality.js' %}?v=3" defer></script>
+</head>
 
 <body>
-{% include 'data_management/common/nav.html' %}
-{% include 'data_management/common/header.html' %}
+    {% include 'data_management/common/nav.html' %}
+    {% include 'data_management/common/header.html' %}
 
+    <div class="pc-container">
+        <div class="pc-content ts-page">
 
-<div class="pc-container">
-<div class="pc-content">
+            <div class="lp-head">
+                <div>
+                    <h1>Quality Control</h1>
+                    <p>{% if waiting %}{{ waiting }} entr{{ waiting|pluralize:"y is,ies are" }} waiting for your review. Approved values appear in the explorer and reports; a value you send back is cleared for the importer to enter again.{% else %}Nothing is waiting for your review.{% endif %}</p>
+                </div>
+            </div>
 
-<h3 class="mb-4">Verification Dashboard</h3>
+            {% if messages %}
+            <div class="qc-notes" role="status">
+                {% for message in messages %}<p class="{% if message.tags == 'warning' or message.tags == 'error' %}is-warn{% endif %}">{{ message }}</p>{% endfor %}
+            </div>
+            {% endif %}
 
-<!-- ================= TAB PILLS ================= -->
-<ul class="nav nav-pills mb-3" role="tablist">
-    <li class="nav-item">
-        <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#indicators">
-            Indicators ({{ indicators|length }})
-        </button>
-    </li>
-    <li class="nav-item">
-        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#annual">
-            Annual ({{ annual_data|length }})
-        </button>
-    </li>
-    <li class="nav-item">
-        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#quarter">
-            Quarter ({{ quarter_data|length }})
-        </button>
-    </li>
-    <li class="nav-item">
-        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#month">
-            Month ({{ month_data|length }})
-        </button>
-    </li>
-</ul>
+            <div class="lp-panel">
+                <div class="qc-bar">
+                    <nav class="qc-tabs" aria-label="What to review">
+                        {% for tab in tabs %}
+                        <a href="?kind={{ tab.key }}{% if filters %}&amp;{{ filters }}{% endif %}" {% if tab.key == kind %}aria-current="true"{% endif %}>{{ tab.label }} <span{% if tab.count %} class="has-work"{% endif %}>{{ tab.count }}</span></a>
+                        {% endfor %}
+                    </nav>
+                </div>
 
-<!-- ================= TAB CONTENT ================= -->
-<div class="tab-content">
+                <form method="get" class="lp-filters" role="search">
+                    <input type="hidden" name="kind" value="{{ kind }}">
+                    <div class="lp-search">
+                        <label class="visually-hidden" for="qc-q">Search indicators</label>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                        <input type="search" id="qc-q" name="q" value="{{ query }}" placeholder="Search by indicator or code" autocomplete="off">
+                    </div>
+                    <label class="visually-hidden" for="qc-cat">Category</label>
+                    <select id="qc-cat" data-combo name="category" class="lp-select" onchange="this.form.submit()">
+                        <option value="">All categories</option>
+                        {% for cat in categories %}<option value="{{ cat.id }}" {% if category == cat.id %}selected{% endif %}>{{ cat.name_ENG }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" class="lp-btn">Search</button>
+                    {% if query or category %}<a href="?kind={{ kind }}" class="lp-clear">Clear filters</a>{% endif %}
+                </form>
 
-<!-- ================================================== -->
-<!-- ================= INDICATORS ===================== -->
-<!-- ================================================== -->
-<div class="tab-pane fade show active" id="indicators">
-<form method="post" action="{% url 'bulk_verify' 'indicator' %}">
-{% csrf_token %}
+                {% if rows %}
+                <form method="post" action="{% url 'bulk_verify' kind %}" id="qc-form" data-noun="{% if kind == 'indicator' %}indicator{% else %}value{% endif %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <input type="hidden" name="q" value="{{ query }}">
+                    <input type="hidden" name="category" value="{{ category|default:'' }}">
 
-<table class="table table-bordered table-hover">
-<thead class="table-light">
-<tr>
-    <th width="40">
-        <input type="checkbox" onclick="toggleAll(this,'indicator-check')">
-    </th>
-    <th>Indicator</th>
-    <th>Code</th>
-    <th>Frequency</th>
-    <th>Category</th>
-</tr>
-</thead>
-<tbody>
-{% for i in indicators %}
-<tr>
-    <td>
-        <input type="checkbox" name="ids" value="{{ i.id }}" class="indicator-check">
-    </td>
-    <td>{{ i.title_ENG }}</td>
-    <td>{{ i.code }}</td>
-    <td>{{ i.frequency }}</td>
-    <td>
-        {% for c in i.for_category.all %}
-            <span class="badge bg-secondary">{{ c.name_ENG }}</span>
-        {% endfor %}
-    </td>
-</tr>
-{% empty %}
-<tr><td colspan="5" class="text-center">No unverified indicators</td></tr>
-{% endfor %}
-</tbody>
-</table>
+                    <div class="qc-all">
+                        <span>{{ shown }} {{ kind_label|lower }}{% if kind != 'indicator' %} value{{ shown|pluralize }}{% endif %} waiting{% if query or category %} with these filters{% endif %}</span>
+                        <button type="submit" name="everything" value="1" class="lp-btn" data-confirm="Approve all {{ shown }}{% if query or category %} that match these filters{% endif %}? They will appear in the explorer and reports.">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+                            Approve all {{ shown }}
+                        </button>
+                    </div>
 
-<button class="btn btn-success">
-    Verify Selected Indicators
-</button>
-</form>
-</div>
+                    <div class="lp-table-wrap">
+                        <table class="lp-table qc-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="qc-check"><input type="checkbox" id="qc-pick-all" aria-label="Select every row on this page"></th>
+                                    <th scope="col">Indicator</th>
+                                    {% if kind == 'indicator' %}
+                                    <th scope="col" class="hide-narrow">Categories</th>
+                                    <th scope="col" class="hide-narrow">Frequency</th>
+                                    <th scope="col" class="hide-narrow">Unit</th>
+                                    {% else %}
+                                    <th scope="col" class="hide-narrow">Period</th>
+                                    <th scope="col" class="num">Value entered</th>
+                                    <th scope="col" class="num hide-narrow">A year earlier</th>
+                                    <th scope="col" class="hide-narrow">Entered by</th>
+                                    {% endif %}
+                                    <th scope="col"><span class="visually-hidden">Decide</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in rows %}
+                                {% if kind == 'indicator' %}
+                                <tr>
+                                    <td class="qc-check"><input type="checkbox" name="ids" value="{{ row.id }}" aria-label="Select {{ row.title_ENG }}"></td>
+                                    <td class="lp-main">
+                                        <a href="{% url 'data_indicator_view' row.id %}">{{ row.title_ENG }}</a>
+                                        <span class="lp-sub">{{ row.code|default:"No code" }}</span>
+                                    </td>
+                                    <td class="hide-narrow">{% for c in row.for_category.all %}{{ c.name_ENG }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="lp-sub">None</span>{% endfor %}</td>
+                                    <td class="hide-narrow">{{ row.get_frequency_display|default:row.frequency|default:"Not set" }}</td>
+                                    <td class="hide-narrow">{{ row.measurement_units|default:"Not set" }}</td>
+                                    <td class="num">
+                                        <span class="qc-decide">
+                                            <button type="submit" name="row_verify" value="{{ row.id }}" class="qc-yes" aria-label="Approve {{ row.title_ENG }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg><span>Approve</span></button>
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr{% if row.unusual %} class="is-unusual"{% endif %}>
+                                    <td class="qc-check"><input type="checkbox" name="ids" value="{{ row.id }}" aria-label="Select {{ row.indicator.title_ENG }}, {{ row.period_label }}"></td>
+                                    <td class="lp-main">
+                                        <a href="{% url 'data_indicator_view' row.indicator_id %}">{{ row.indicator.title_ENG }}</a>
+                                        <span class="lp-sub">{{ row.indicator.code|default:"No code" }}{% if row.unit %} · {{ row.unit }}{% endif %}</span>
+                                        <span class="qc-period-narrow">{{ row.period_label }}</span>
+                                    </td>
+                                    <td class="qc-period hide-narrow">{{ row.period_label }}</td>
+                                    <td class="num qc-value">
+                                        <strong>{{ row.performance|floatformat:"-2g" }}</strong>
+                                        {% if row.change != None %}<span class="lp-sub{% if row.unusual %} is-flag{% endif %}">{% if row.change > 0 %}+{% endif %}{{ row.change|floatformat:1 }}% on last year{% if row.unusual %}, check it{% endif %}</span>{% endif %}
+                                    </td>
+                                    <td class="num hide-narrow">{% if row.earlier != None %}{{ row.earlier|floatformat:"-2g" }}{% else %}<span class="lp-sub">None recorded</span>{% endif %}</td>
+                                    <td class="hide-narrow qc-by">
+                                        {% if row.submitted_by %}{{ row.submitted_by.get_full_name|default:row.submitted_by.email }}{% else %}<span class="lp-sub">Unknown</span>{% endif %}
+                                        <span class="lp-sub"><time datetime="{{ row.created_at|date:'c' }}" title="{{ row.created_at|date:'j M Y, H:i' }}">{{ row.created_at|timesince }} ago</time></span>
+                                    </td>
+                                    <td class="num">
+                                        <span class="qc-decide">
+                                            <button type="submit" name="row_reject" value="{{ row.id }}" class="qc-no" data-confirm="Send back {{ row.indicator.title_ENG }}, {{ row.period_label }}? The value {{ row.performance|floatformat:'-2g' }} is cleared and must be entered again." aria-label="Send back {{ row.indicator.title_ENG }}, {{ row.period_label }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Send back</span></button>
+                                            <button type="submit" name="row_verify" value="{{ row.id }}" class="qc-yes" aria-label="Approve {{ row.indicator.title_ENG }}, {{ row.period_label }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg><span>Approve</span></button>
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endif %}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
 
-<!-- ================================================== -->
-<!-- ================= ANNUAL ========================= -->
-<!-- ================================================== -->
-<div class="tab-pane fade" id="annual">
-<form method="post" action="{% url 'bulk_verify' 'annual' %}">
-{% csrf_token %}
+                    {# Appears once rows are ticked. Its slot has no height, so it takes no room in the page. #}
+                    <div class="qc-pickslot">
+                        <div class="qc-pick" id="qc-pick" hidden role="region" aria-label="Selected rows">
+                            <span id="qc-pick-text" role="status" aria-live="polite"></span>
+                            <button type="button" class="qc-pick-quiet" id="qc-pick-none">Clear</button>
+                            {% if kind != 'indicator' %}<button type="submit" name="action" value="reject" class="qc-pick-quiet" id="qc-pick-reject">Send back</button>{% endif %}
+                            <button type="submit" name="action" value="verify" class="qc-pick-go">Approve</button>
+                        </div>
+                    </div>
+                </form>
 
-<table class="table table-bordered table-hover">
-<thead class="table-light">
-<tr>
-    <th width="40">
-        <input type="checkbox" onclick="toggleAll(this,'annual-check')">
-    </th>
-    <th>Indicator</th>
-    <th>Year</th>
-    <th>Performance</th>
-    <th>Submitted By</th>
-</tr>
-</thead>
-<tbody>
-{% for d in annual_data %}
-<tr>
-    <td>
-        <input type="checkbox" name="ids" value="{{ d.id }}" class="annual-check">
-    </td>
-    <td>{{ d.indicator.title_ENG }}</td>
-    <td>{{ d.for_datapoint.year_EC }}</td>
-    <td>{{ d.performance }}</td>
-    <td>{{ d.submitted_by }}</td>
-</tr>
-{% empty %}
-<tr><td colspan="5" class="text-center">No unverified data</td></tr>
-{% endfor %}
-</tbody>
-</table>
+                {% if paginator.num_pages > 1 %}
+                <nav class="lp-pager" aria-label="Pages">
+                    <span>Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ paginator.count }}</span>
+                    <ul class="lp-pages">
+                        <li>{% if page_obj.has_previous %}<a href="?kind={{ kind }}&amp;{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous page">‹</a>{% else %}<span class="is-off" aria-hidden="true">‹</span>{% endif %}</li>
+                        {% for num in paginator.page_range %}
+                        <li>{% if page_obj.number == num %}<span aria-current="page">{{ num }}</span>{% else %}<a href="?kind={{ kind }}&amp;{% if filters %}{{ filters }}&amp;{% endif %}page={{ num }}">{{ num }}</a>{% endif %}</li>
+                        {% endfor %}
+                        <li>{% if page_obj.has_next %}<a href="?kind={{ kind }}&amp;{% if filters %}{{ filters }}&amp;{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next page">›</a>{% else %}<span class="is-off" aria-hidden="true">›</span>{% endif %}</li>
+                    </ul>
+                </nav>
+                {% endif %}
 
-<button class="btn btn-success">
-    Verify Selected Annual Data
-</button>
-</form>
-</div>
+                {% else %}
+                <div class="lp-empty">
+                    {% if query or category %}
+                    <strong>Nothing waiting matches these filters</strong>
+                    <span>Try another indicator or category.</span>
+                    <a href="?kind={{ kind }}" class="lp-btn">Clear filters</a>
+                    {% elif nothing_assigned %}
+                    <strong>No categories are assigned to you yet</strong>
+                    <span>An administrator assigns categories under User Management. Their entries then come here for review.</span>
+                    {% elif waiting %}
+                    <strong>Nothing waiting under {{ kind_label }}</strong>
+                    <span>The other tabs still have entries to review.</span>
+                    {% else %}
+                    <strong>All caught up</strong>
+                    <span>New entries from data importers appear here as soon as they are saved.</span>
+                    <a href="{% url 'data_entry' %}" class="lp-btn">Open Data Entry</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
 
-<!-- ================================================== -->
-<!-- ================= QUARTER ======================== -->
-<!-- ================================================== -->
-<div class="tab-pane fade" id="quarter">
-<form method="post" action="{% url 'bulk_verify' 'quarter' %}">
-{% csrf_token %}
+            <dialog class="qc-confirm" id="qc-confirm" aria-labelledby="qc-confirm-text">
+                <p id="qc-confirm-text"></p>
+                <div>
+                    <button type="button" class="lp-btn" data-no>Cancel</button>
+                    <button type="button" class="lp-btn is-primary" data-yes>Yes, go ahead</button>
+                </div>
+            </dialog>
 
-<table class="table table-bordered table-hover">
-<thead class="table-light">
-<tr>
-    <th width="40">
-        <input type="checkbox" onclick="toggleAll(this,'quarter-check')">
-    </th>
-    <th>Indicator</th>
-    <th>Quarter</th>
-    <th>Year</th>
-    <th>Performance</th>
-    <th>Submitted By</th>
-</tr>
-</thead>
-<tbody>
-{% for d in quarter_data %}
-<tr>
-    <td>
-        <input type="checkbox" name="ids" value="{{ d.id }}" class="quarter-check">
-    </td>
-    <td>{{ d.indicator.title_ENG }}</td>
-    <td>{{ d.for_quarter.title_AMH }}</td>
-    <td>{{ d.for_datapoint.year_EC }}</td>
-    <td>{{ d.performance }}</td>
-    <td>{{ d.submitted_by }}</td>
-</tr>
-{% empty %}
-<tr><td colspan="6" class="text-center">No unverified data</td></tr>
-{% endfor %}
-</tbody>
-</table>
+        </div>
+    </div>
 
-<button class="btn btn-success">
-    Verify Selected Quarter Data
-</button>
-</form>
-</div>
-
-<!-- ================================================== -->
-<!-- ================= MONTH ========================== -->
-<!-- ================================================== -->
-<div class="tab-pane fade" id="month">
-<form method="post" action="{% url 'bulk_verify' 'month' %}">
-{% csrf_token %}
-
-<table class="table table-bordered table-hover">
-<thead class="table-light">
-<tr>
-    <th width="40">
-        <input type="checkbox" onclick="toggleAll(this,'month-check')">
-    </th>
-    <th>Indicator</th>
-    <th>Month</th>
-    <th>Year</th>
-    <th>Performance</th>
-    <th>Submitted By</th>
-</tr>
-</thead>
-<tbody>
-{% for d in month_data %}
-<tr>
-    <td>
-        <input type="checkbox" name="ids" value="{{ d.id }}" class="month-check">
-    </td>
-    <td>{{ d.indicator.title_ENG }}</td>
-    <td>{{ d.for_month.month_AMH }}</td>
-    <td>{{ d.for_datapoint.year_EC }}</td>
-    <td>{{ d.performance }}</td>
-    <td>{{ d.submitted_by }}</td>
-</tr>
-{% empty %}
-<tr><td colspan="6" class="text-center">No unverified data</td></tr>
-{% endfor %}
-</tbody>
-</table>
-
-<button class="btn btn-success">
-    Verify Selected Month Data
-</button>
-</form>
-</div>
-
-</div>
-</div>
-</div>
-
-{% include 'data_management/common/footer.html' %}
-{% include 'data_management/common/js.html' %}
-
-
-<!-- Select All Checkbox Script -->
-<script>
-    function toggleAll(source, className) {
-        const boxes = document.getElementsByClassName(className);
-        for (let i = 0; i < boxes.length; i++) {
-            boxes[i].checked = source.checked;
-        }
-    }
-</script>
+    {% include 'data_management/common/footer.html' %}
+    {% include 'data_management/common/js.html' %}
 </body>
+</html>

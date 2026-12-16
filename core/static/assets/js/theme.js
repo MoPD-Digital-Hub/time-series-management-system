@@ -90,6 +90,14 @@ function layout_rtl_change(e) {
 }
 
 function layout_change(e) {
+  // The choice is remembered across pages. Every page calls layout_change('false') while loading; that
+  // used to switch back to light each time. Anything other than "dark" or "light" now means "whatever
+  // was chosen last", and a real choice is saved.
+  if (e === "dark" || e === "light") {
+    try { localStorage.setItem("theme", e); } catch (err) {}
+  } else {
+    try { e = localStorage.getItem("theme") === "dark" ? "dark" : "light"; } catch (err) { e = "light"; }
+  }
   // Set theme attribute for CSS
   document.getElementsByTagName("html")[0].setAttribute("data-pc-theme", e);
 

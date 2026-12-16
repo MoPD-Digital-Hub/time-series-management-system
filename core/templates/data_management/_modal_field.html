@@ -1,0 +1,7 @@
+{# One labelled field of a modal form: pass `field`, and optionally `label`, `hint` and `wide=True`. #}
+<div class="mf-field{% if wide %} is-wide{% endif %}{% if field.errors %} has-error{% endif %}">
+    <label for="{{ field.id_for_label }}">{{ label|default:field.label }}{% if field.field.required %} <span class="mf-req" aria-hidden="true">*</span>{% endif %}</label>
+    {{ field }}
+    {% if hint %}<small class="mf-hint">{{ hint }}</small>{% endif %}
+    {% for error in field.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+</div>

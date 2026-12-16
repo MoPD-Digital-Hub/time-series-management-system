@@ -1,0 +1,103 @@
+{% load static %}
+{% comment %}
+The Data Explorer, shared by Data Management and the main data view. Pass `detail_base`, the address an
+indicator's detail page starts with ("/data-management/indicators/" or "/indicator/").
+Behaviour: static/assets/js/explorer.js. Styles: static/assets/css/explorer.css.
+{% endcomment %}
+<link rel="stylesheet" href="{% static 'assets/css/explorer.css' %}?v=3">
+
+<div class="ex-head">
+    <div>
+        <h1>Data Explorer</h1>
+        <p>Tick indicators to compare their values side by side. The table updates as you choose.</p>
+    </div>
+</div>
+
+<div class="ex-layout" id="explorer" data-detail-base="{{ detail_base }}">
+
+    <aside class="ex-picker" aria-label="Choose indicators">
+        <div class="ex-picker-top">
+            <label class="visually-hidden" for="ex-search">Search indicators</label>
+            <div class="ex-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                <input type="search" id="ex-search" placeholder="Search by name or code" autocomplete="off">
+            </div>
+            <div class="ex-picked">
+                <span id="ex-count" aria-live="polite">No indicators selected</span>
+                <button type="button" id="ex-clear" class="ex-link" hidden>Clear all</button>
+            </div>
+        </div>
+
+        <div class="ex-tree" id="ex-tree">
+            {% for topic in topics %}
+            {% with cats=topic.prefetched_categories|default:topic.categories.all %}
+            {% if cats %}
+            <details class="ex-topic" {% if forloop.first %}open{% endif %}>
+                <summary>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                    <span>{{ topic.title_ENG }}</span>
+                </summary>
+                {% for cat in cats %}
+                {% if cat.indicators.all %}
+                <details class="ex-cat">
+                    <summary>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                        <input type="checkbox" class="ex-cat-all" aria-label="Select every indicator in {{ cat.name_ENG }}">
+                        <span class="ex-cat-name">{{ cat.name_ENG }}</span>
+                        <span class="ex-cat-count" data-total="{{ cat.indicators.all|length }}">{{ cat.indicators.all|length }}</span>
+                    </summary>
+                    <div class="ex-cat-list" role="group" aria-label="{{ cat.name_ENG }}">
+                        {% for ind in cat.indicators.all %}
+                        <label class="ex-ind">
+                            <input type="checkbox" class="ex-ind-box" value="{{ ind.id }}"
+                                   data-title="{{ ind.title_ENG }}" data-code="{{ ind.code|default:'' }}"
+                                   data-category="{{ cat.name_ENG }}"
+                                   data-unit-annual="{{ ind.measurement_units|default:'' }}"
+                                   data-unit-quarterly="{{ ind.measurement_units_quarter|default:'' }}"
+                                   data-unit-monthly="{{ ind.measurement_units_month|default:'' }}">
+                            <span class="ex-ind-name">{{ ind.title_ENG }}</span>
+                            {% if ind.code %}<span class="ex-ind-code">{{ ind.code }}</span>{% endif %}
+                        </label>
+                        {% endfor %}
+                    </div>
+                </details>
+                {% endif %}
+                {% endfor %}
+            </details>
+            {% endif %}
+            {% endwith %}
+            {% empty %}
+            <p class="ex-note">There are no indicators to explore yet.</p>
+            {% endfor %}
+            <p class="ex-note" id="ex-no-match" hidden>No indicator matches that search.</p>
+        </div>
+    </aside>
+
+    <section class="ex-results" aria-label="Values">
+        <div class="ex-toolbar">
+            <div class="ex-modes" role="radiogroup" aria-label="Frequency">
+                <label><input type="radio" name="ex-mode" value="annual" checked><span>Yearly</span></label>
+                <label><input type="radio" name="ex-mode" value="quarterly"><span>Quarterly</span></label>
+                <label><input type="radio" name="ex-mode" value="monthly"><span>Monthly</span></label>
+                <label><input type="radio" name="ex-mode" value="weekly"><span>Weekly</span></label>
+                <label><input type="radio" name="ex-mode" value="daily"><span>Daily</span></label>
+            </div>
+            <span class="ex-status" id="ex-status" aria-live="polite"></span>
+            <button type="button" id="ex-export" class="ex-btn" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M4 15v3.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V15"/></svg>
+                Download CSV
+            </button>
+        </div>
+
+        <div class="ex-empty" id="ex-empty">
+            <strong>Nothing to show yet</strong>
+            <span>Open a category and tick its indicators, or tick the category's box to add everything in it.</span>
+        </div>
+        <div class="ex-table-wrap" id="ex-table-wrap" hidden tabindex="0" role="region" aria-label="Indicator values, scrollable">
+            <table class="ex-table" id="ex-table"></table>
+        </div>
+        <p class="ex-foot" id="ex-foot" hidden>Years are Ethiopian calendar (E.C.). A dash means no value has been recorded.</p>
+    </section>
+</div>
+
+<script src="{% static 'assets/js/explorer.js' %}?v=3" defer></script>

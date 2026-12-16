@@ -1,191 +1,84 @@
 {% load static %}
-{% include 'base/common/head.html' %}
-
-<style>
-    .pc-container { background-color: #f1f4f9; min-height: 100vh; }
-
-    .data-toolbar {
-        background: #fff; padding: 1rem 1.25rem; border-radius: 12px;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.05); margin-bottom: 1rem; border: 1px solid #e8edf3;
-    }
-    .toolbar-title { font-weight: 700; color: #1f2a44; font-size: 1.15rem; margin: 0; }
-
-    .btn-soft {
-        border: 1px solid #e3e8ef; background: #fff; color: #475467; border-radius: 8px;
-        padding: 0.4rem 0.75rem; font-weight: 500; font-size: 0.85rem; transition: all 0.15s;
-        display: inline-flex; align-items: center; gap: 6px;
-    }
-    .btn-soft:hover { background: #f5f7fb; color: #1f2a44; border-color: #d3dae6; }
-
-    .btn-save { background:#5e72e4; border:none; padding:0.5rem 1.25rem; font-weight:600; border-radius:8px; color:#fff; transition:.2s; }
-    .btn-save:hover { background:#4559d4; color:#fff; transform: translateY(-1px); }
-    .btn-save.is-dirty { background:#f39c12; } .btn-save.is-dirty:hover { background:#e08e0b; }
-    #saveSpinner { display:none; }
-
-    .record-card { border:1px solid #e8edf3; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04); }
-    .record-card .card-header { background:#fbfcfe; border-bottom:1px solid #eef2f7; border-radius:12px 12px 0 0; }
-    .field-label { font-size:0.72rem; font-weight:600; color:#667085; text-transform:uppercase; letter-spacing:.3px; margin-bottom:2px; }
-    .field-label .lock { color:#b0b7c3; margin-left:4px; }
-    .record-card .form-control { border-color:#e6eaf0; }
-    .record-card .form-control:focus { border-color:#9fb0f5; box-shadow:0 0 0 .15rem rgba(94,114,228,.12); }
-    .record-card .form-control[readonly] { background:#f4f6fa; color:#5a6477; cursor:not-allowed; }
-</style>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/projects.css' %}?v=3">
+    <script src="{% static 'assets/js/modal_form.js' %}?v=3" defer></script>
+    <script src="{% static 'assets/js/sub_project_record.js' %}?v=3" defer></script>
+</head>
 
 <body>
     {% include 'data_management/common/nav.html' %}
-
-    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index:1100;">
-        <div id="liveToast" class="toast align-items-center border-0 shadow" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body fw-bold" id="toastMessage"></div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-            </div>
-        </div>
-    </div>
+    {% include 'data_management/common/header.html' %}
 
     <div class="pc-container">
-        <div class="pc-content">
-            <div class="container-fluid">
+        <div class="pc-content ts-page">
 
-                <nav aria-label="breadcrumb" class="mb-2">
-                    <ol class="breadcrumb mb-0">
-                        <li class="breadcrumb-item"><a href="{% url 'projects_data_management' %}" class="text-muted text-decoration-none">Projects</a></li>
-                        {% if project.project %}
-                        <li class="breadcrumb-item"><a href="{% url 'sub_projects_data_management' project.project.id %}" class="text-muted text-decoration-none">{{ project.project.title_ENG }}</a></li>
-                        {% endif %}
-                        <li class="breadcrumb-item active fw-bold text-primary">{{ project.title_ENG }}</li>
-                    </ol>
-                </nav>
+            {% if project.project %}
+            <a href="{% url 'sub_projects_data_management' project.project.id %}" class="pf-back">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                {{ project.project.title_ENG }}
+            </a>
+            {% else %}
+            <a href="{% url 'projects_data_management' %}" class="pf-back">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                All projects
+            </a>
+            {% endif %}
 
-                {% include 'data_management/common/messages.html' %}
+            {% if messages %}
+            <div class="pf-notes" role="status">{% for message in messages %}<p class="{% if message.tags == 'error' %}is-bad{% endif %}">{{ message }}</p>{% endfor %}</div>
+            {% endif %}
 
-                <div class="data-toolbar d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <h4 class="toolbar-title">{{ project.title_ENG }}</h4>
-                        <span id="dirtyBadge" class="badge bg-light-warning text-warning" style="display:none;">Unsaved changes</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <button id="save" class="btn btn-save shadow-sm">
-                            <span class="spinner-border spinner-border-sm me-2" id="saveSpinner" role="status"></span>
-                            <span id="saveText"><i class="fa fa-cloud-upload-alt me-2"></i>Save</span>
-                        </button>
-                    </div>
+            <div class="lp-head">
+                <div>
+                    <h1>{{ project.title_ENG }}{% if project.is_regional %}<span class="lp-tag">Regional</span>{% endif %}</h1>
+                    <p>Fill in this sub-project's record, then press Save.</p>
                 </div>
-
-                <!-- The single record -->
-                <div id="records" class="mb-5"></div>
-
+                <div class="pf-head-actions">
+                    <span class="pf-state" id="pf-state" role="status" aria-live="polite"></span>
+                    <button type="button" class="lp-btn is-primary" id="pf-save" disabled>Save</button>
+                </div>
             </div>
+
+            <div class="pf-record" id="pf-record"
+                 data-save-url="{% url 'detail_sub_project' project.id %}"
+                 data-csrf="{{ csrf_token }}">
+
+                <section class="lp-panel pf-about-card">
+                    <header>
+                        <h2>About this sub-project</h2>
+                        {% if project.project %}
+                        <a href="{% url 'edit_sub_project' project.project.id project.id %}?next={% url 'detail_sub_project' project.id %}" class="lp-btn" data-modal-form>Edit name, description and pictures</a>
+                        {% endif %}
+                    </header>
+                    <div class="pf-about-body">
+                        {% if project.image %}<img src="{{ project.image.url }}" alt="" loading="lazy">{% endif %}
+                        <dl>
+                            <div><dt>Name</dt><dd>{{ project.title_ENG }}{% if project.title_AMH and project.title_AMH != project.title_ENG %} <span lang="am">· {{ project.title_AMH }}</span>{% endif %}</dd></div>
+                            <div><dt>Description</dt><dd>{{ project.description|default:"No description yet"|linebreaksbr }}</dd></div>
+                        </dl>
+                    </div>
+                </section>
+
+                {# The fields are drawn by sub_project_record.js from the record's own column names. #}
+                <form id="pf-fields" class="pf-fields" novalidate>
+                    <noscript><p class="lp-empty">This page needs JavaScript to edit the record.</p></noscript>
+                </form>
+            </div>
+
+            {{ projects_data|json_script:"pf-data" }}
+            {{ project.title_ENG|json_script:"pf-name" }}
+            {{ project.description|json_script:"pf-description" }}
+            <script type="application/json" id="pf-picture">"{% if project.image %}{{ project.image.url|escapejs }}{% endif %}"</script>
+
         </div>
     </div>
 
     {% include 'data_management/common/footer.html' %}
     {% include 'data_management/common/js.html' %}
-
-<script>
-/* -------- Toast -------- */
-const toastEl = document.getElementById('liveToast');
-const toastBootstrap = bootstrap.Toast.getOrCreateInstance(toastEl);
-function showToast(msg, isErr=false){
-    const body=document.getElementById('toastMessage');
-    toastEl.classList.remove('bg-success','bg-danger','text-white');
-    toastEl.classList.add(isErr?'bg-danger':'bg-success','text-white');
-    body.innerText=msg; toastBootstrap.show();
-}
-
-/* -------- Data -------- */
-const DEFAULT_HEADERS = ["Name","Pictures","Description","Location","Amount of investment","Potential",
-    "Start date","End date","Number of beneficiaries","UDPP-Plan","UDPP-Performance","UDPP-Percentage",
-    "UDFP-Plan","UDFP-Performance","UDFP-Percentage","List of major challengs"];
-
-let RAW = JSON.parse('{{ projects|escapejs }}') || [];
-const HEADERS = (Array.isArray(RAW) && RAW.length && Array.isArray(RAW[0])) ? RAW[0] : DEFAULT_HEADERS;
-
-/* Single record: first data row, if any */
-let record = (Array.isArray(RAW) && RAW.length > 1 && Array.isArray(RAW[1])) ? RAW[1] : null;
-
-/* Read-only fields are owned by the sub-project itself (Name / Pictures / Description) */
-const AUTO = {
-    "Name":        "{{ project.title_ENG|escapejs }}",
-    "Description": "{{ project.description|escapejs }}",
-    "Pictures":    "{% if project.image %}{{ project.image.url|escapejs }}{% endif %}"
-};
-const READONLY = new Set(["Name", "Pictures", "Description"]);
-const LONG = new Set(["Description", "List of major challengs", "Pictures"]);
-const recordsEl = document.getElementById('records');
-
-function escapeHtml(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-
-function buildCard(values){
-    const card = document.createElement('div');
-    card.className = 'record-card card';
-    let fields = '';
-    HEADERS.forEach((h, i) => {
-        const ro = READONLY.has(h);
-        const long = LONG.has(h);
-        const col = long ? 'col-12' : (h === 'Name' ? 'col-12 col-md-6' : 'col-6 col-md-3');
-        const roAttr = ro ? 'readonly' : '';
-        const ctrl = long
-            ? `<textarea data-idx="${i}" rows="2" class="form-control form-control-sm" ${roAttr}></textarea>`
-            : `<input data-idx="${i}" type="text" class="form-control form-control-sm" ${roAttr}>`;
-        const lock = ro ? '<i class="fa fa-lock lock" title="Comes from the sub-project"></i>' : '';
-        fields += `<div class="${col} mb-2"><div class="field-label">${escapeHtml(h)}${lock}</div>${ctrl}</div>`;
-    });
-    card.innerHTML = `
-        <div class="card-header d-flex justify-content-between align-items-center py-2">
-            <span class="fw-semibold text-dark"><i class="fa fa-folder-open me-2 text-primary"></i>Record</span>
-            <span class="text-muted small"><i class="fa fa-lock me-1"></i>Name, Pictures &amp; Description come from the sub-project</span>
-        </div>
-        <div class="card-body pb-2"><div class="row">${fields}</div></div>`;
-
-    HEADERS.forEach((h, i) => {
-        const el = card.querySelector(`[data-idx="${i}"]`);
-        if (!el) return;
-        if (READONLY.has(h)) el.value = AUTO[h] || '';
-        else if (values && values[i] != null) el.value = values[i];
-    });
-    return card;
-}
-
-recordsEl.appendChild(buildCard(record));
-
-/* -------- Dirty tracking -------- */
-let dirty = false;
-function markDirty(){ if(dirty) return; dirty=true;
-    document.getElementById('dirtyBadge').style.display='';
-    document.getElementById('save').classList.add('is-dirty'); }
-function clearDirty(){ dirty=false;
-    document.getElementById('dirtyBadge').style.display='none';
-    document.getElementById('save').classList.remove('is-dirty'); }
-recordsEl.addEventListener('input', markDirty);  // readonly fields don't fire input
-window.addEventListener('beforeunload', e => { if(dirty){ e.preventDefault(); e.returnValue=''; } });
-
-/* -------- Save (single record) -------- */
-function collectRow(){
-    const card = recordsEl.querySelector('.record-card');
-    return HEADERS.map((h, i) => {
-        const el = card.querySelector(`[data-idx="${i}"]`);
-        return el ? el.value : '';
-    });
-}
-function doSave(){
-    const btn=document.getElementById('save'), spin=document.getElementById('saveSpinner'), txt=document.getElementById('saveText');
-    btn.disabled=true; spin.style.setProperty('display','inline-block','important'); txt.innerText=' Saving...';
-    const fullData = [HEADERS, collectRow()];
-    fetch(window.location.pathname, {
-        method:'POST',
-        headers:{ 'Content-Type':'application/json', 'X-CSRFToken':"{{ csrf_token }}" },
-        body: JSON.stringify({ data: fullData })
-    })
-    .then(r => { if(!r.ok) throw new Error(); return r.json(); })
-    .then(() => { clearDirty(); showToast('Record saved successfully!'); })
-    .catch(() => showToast('Failed to save record.', true))
-    .finally(() => { btn.disabled=false; spin.style.setProperty('display','none','important');
-        txt.innerHTML='<i class="fa fa-cloud-upload-alt me-2"></i>Save'; });
-}
-document.getElementById('save').addEventListener('click', doSave);
-document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); doSave(); }
-});
-</script>
 </body>
+</html>

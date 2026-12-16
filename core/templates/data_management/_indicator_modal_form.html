@@ -1,0 +1,118 @@
+{% comment %}
+The indicator form as it appears in the modal (static/assets/js/modal_form.js loads it from the add or
+edit address and posts it back there). With `indicator` it edits that one; without, pass `heading`,
+`subheading`, `submit_label` and `action` for a new one. Styles: static/assets/css/modal-form.css.
+{% endcomment %}
+<form method="post" action="{% if indicator %}{% url 'edit_indicator_page' indicator.id %}{% else %}{{ action }}{% endif %}" enctype="multipart/form-data" class="mf-form" novalidate>
+    {% csrf_token %}
+    <header class="mf-head">
+        <div>
+            <h2 id="mf-title">{% if indicator %}Edit indicator{% else %}{{ heading }}{% endif %}</h2>
+            <p>{% if indicator %}{{ indicator.title_ENG }}{% if indicator.code %} · {{ indicator.code }}{% endif %}{% else %}{{ subheading }}{% endif %}</p>
+        </div>
+        <button type="button" class="mf-close" data-mf-close aria-label="Close without saving">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+    </header>
+
+    <div class="mf-body">
+        {% if form.errors %}
+        <div class="mf-alert" role="alert">
+            <strong>{% if indicator %}The indicator was not saved.{% else %}The indicator was not created.{% endif %}</strong>
+            {% if form.non_field_errors %}{% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}{% else %}<span>Check the fields marked below.</span>{% endif %}
+        </div>
+        {% endif %}
+
+        <fieldset>
+            <legend>Name</legend>
+            <div class="mf-grid">
+                {% include 'data_management/_modal_field.html' with field=form.title_ENG label="Title (English)" %}
+                {# A new indicator starts with its English title; the Amharic one is added when editing. #}
+                {% if indicator %}{% include 'data_management/_modal_field.html' with field=form.title_AMH label="Title (Amharic)" %}{% endif %}
+                {% include 'data_management/_modal_field.html' with field=form.code label="Code" %}
+                {% include 'data_management/_modal_field.html' with field=form.description label="Description" wide=True %}
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Classification</legend>
+            <div class="mf-grid">
+                <div class="mf-field is-wide{% if form.for_category.errors %} has-error{% endif %}">
+                    <span class="mf-label" id="mf-cats">Categories <span class="mf-req" aria-hidden="true">*</span></span>
+                    {# A dropdown once modal_form.js has run; a plain tick list without it. The checkboxes are what is submitted. #}
+                    <div class="mf-multi" data-placeholder="Choose one or more categories" data-noun="categories">
+                        <div class="mf-multi-panel">
+                            <div class="mf-multi-search">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+                                <input type="search" placeholder="Search categories" aria-label="Search categories" autocomplete="off">
+                            </div>
+                            <div class="mf-multi-list" role="group" aria-labelledby="mf-cats">
+                                {% for box in form.for_category %}
+                                {% ifchanged box.data.value.instance.topic_id %}<div class="mf-multi-group">{{ box.data.value.instance.topic.title_ENG|default:"No topic" }}</div>{% endifchanged %}
+                                <label><input type="checkbox" name="{{ form.for_category.html_name }}" value="{{ box.data.value }}" {% if box.data.selected %}checked{% endif %}> <span>{{ box.choice_label }}</span></label>
+                                {% empty %}
+                                <span class="mf-hint">No categories are assigned to you yet, so there is nowhere to file an indicator. Ask an administrator.</span>
+                                {% endfor %}
+                                <p class="mf-multi-none" hidden>No category matches that search.</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% for error in form.for_category.errors %}<small class="mf-error">{{ error }}</small>{% endfor %}
+                </div>
+                {% include 'data_management/_modal_field.html' with field=form.parent label="Parent indicator" hint="Leave empty for a top-level indicator." %}
+                {% include 'data_management/_modal_field.html' with field=form.status label="Status" %}
+                {% include 'data_management/_modal_field.html' with field=form.tags label="Tags" %}
+                {% include 'data_management/_modal_field.html' with field=form.sdg_link label="SDG link" %}
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Measurement</legend>
+            <div class="mf-grid is-three">
+                {% include 'data_management/_modal_field.html' with field=form.measurement_units label="Unit, annual" %}
+                {% include 'data_management/_modal_field.html' with field=form.measurement_units_quarter label="Unit, quarterly" %}
+                {% include 'data_management/_modal_field.html' with field=form.measurement_units_month label="Unit, monthly" %}
+                {% include 'data_management/_modal_field.html' with field=form.frequency label="Reporting frequency" %}
+                {% include 'data_management/_modal_field.html' with field=form.data_type label="Data type" %}
+                {% include 'data_management/_modal_field.html' with field=form.kpi_characteristics label="A good result is" %}
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Source and coverage</legend>
+            <div class="mf-grid">
+                {% include 'data_management/_modal_field.html' with field=form.source label="Source" %}
+                {% include 'data_management/_modal_field.html' with field=form.methodology label="Methodology" %}
+                {% include 'data_management/_modal_field.html' with field=form.responsible_entity label="Responsible entity" %}
+                {% include 'data_management/_modal_field.html' with field=form.collection_Instrument label="Collection instrument" %}
+                {% include 'data_management/_modal_field.html' with field=form.disaggregation_dimensions label="Disaggregation dimensions" %}
+                {% include 'data_management/_modal_field.html' with field=form.version label="Version" %}
+                {% include 'data_management/_modal_field.html' with field=form.time_coverage_start_year label="Time coverage, first year" %}
+                {% include 'data_management/_modal_field.html' with field=form.time_coverage_end_year label="Time coverage, last year" %}
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Visibility</legend>
+            <div class="mf-switches">
+                <label>{{ form.is_verified }} <span>Verified<small>Shown in lists and to readers</small></span></label>
+                <label>{{ form.is_public }} <span>Public<small>Available on the public portal</small></span></label>
+                <label>{{ form.is_dashboard_visible }} <span>On the dashboard<small>Included in dashboards</small></span></label>
+                <label>{{ form.main_parent }} <span>Main parent<small>Heads a group of sub-indicators</small></span></label>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Image</legend>
+            <div class="mf-grid">
+                {% include 'data_management/_modal_field.html' with field=form.image label="Image" wide=True %}
+            </div>
+        </fieldset>
+    </div>
+
+    <footer class="mf-foot">
+        <span class="mf-status" aria-live="polite"></span>
+        <button type="button" class="mf-btn" data-mf-close>Cancel</button>
+        <button type="submit" class="mf-btn is-primary">{% if indicator %}Save changes{% else %}{{ submit_label }}{% endif %}</button>
+    </footer>
+</form>

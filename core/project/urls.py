@@ -20,7 +20,6 @@ urlpatterns = [
     path('api/mobile/', include('mobile.urls')),
     path('user-management/', include('UserManagement.urls')),
     path('data-management/', include('DataManagement.urls')),
-    path('oidc/', include('mozilla_django_oidc.urls')),
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

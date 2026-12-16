@@ -1,0 +1,97 @@
+/* Sign-in (au-), Edit Profile (pf-) and Admas AI (ai-). Colours come from app-shell.css (.ts-page). */
+
+/* ------------------------------------------------------------------ Sign-in */
+.au-body { margin: 0; min-height: 100dvh; background: var(--ts-ground); font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ts-text); -webkit-font-smoothing: antialiased; }
+.au-body *, .au-body *::before, .au-body *::after { box-sizing: border-box; }
+.au-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; min-height: 100dvh; padding: 32px 16px; }
+.au-brand { display: flex; align-items: center; gap: 12px; }
+.au-mark { display: grid; place-items: center; height: 40px; padding-right: 12px; border-right: 1px solid var(--ts-line); }
+.au-mark img { height: 36px; width: auto; }
+.au-logo-dark, [data-pc-theme="dark"] .au-logo-light { display: none; }
+[data-pc-theme="dark"] .au-logo-dark { display: block; }
+.au-brand-name { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ts-ink); }
+.au-brand-name small { display: block; font-size: 0.75rem; font-weight: 500; letter-spacing: 0; color: var(--ts-muted); }
+
+.au-card { width: 100%; max-width: 400px; padding: 28px; border: 1px solid var(--ts-line); border-radius: 14px; background: var(--ts-surface); box-shadow: 0 18px 40px -28px rgba(15, 23, 42, 0.35); }
+.au-card h1 { margin: 0; font-size: 1.5rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; color: var(--ts-ink); }
+.au-lead { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.5; color: var(--ts-muted); }
+.au-alert { display: flex; align-items: flex-start; gap: 8px; margin: 18px 0 0; padding: 10px 12px; border: 1px solid #f1b4ad; border-radius: 8px; background: #fdf1ef; font-size: 0.8125rem; line-height: 1.45; font-weight: 500; color: #8a1c12; }
+.au-alert.is-ok { border-color: #b7dfc3; background: #effaf2; color: #14532d; }
+.au-alert svg { flex: none; width: 16px; height: 16px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[data-pc-theme="dark"] .au-alert { border-color: #6b2a23; background: #2c1715; color: #fbc9c2; }
+[data-pc-theme="dark"] .au-alert.is-ok { border-color: #24583a; background: #13261b; color: #a7e8bd; }
+
+.au-form { display: flex; flex-direction: column; gap: 16px; margin: 22px 0 0; }
+.au-field { display: flex; flex-direction: column; gap: 6px; }
+.au-field label { font-size: 0.8125rem; font-weight: 600; color: var(--ts-ink); }
+.au-field input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--ts-line); border-radius: 8px; background: var(--ts-ground); font: inherit; font-size: 1rem; color: var(--ts-ink); caret-color: var(--ts-accent); }
+.au-field input:hover { border-color: var(--ts-muted); }
+.au-field input:focus { outline: 2px solid var(--ts-accent); outline-offset: 1px; background: var(--ts-surface); }
+.au-field small { font-size: 0.75rem; font-weight: 600; color: #b45309; }
+[data-pc-theme="dark"] .au-field small { color: #f5b55c; }
+.au-secret { position: relative; }
+.au-secret input { padding-right: 64px; }
+.au-secret button { position: absolute; right: 4px; top: 4px; height: 36px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 0.8125rem; font-weight: 600; color: var(--ts-accent); cursor: pointer; }
+.au-secret button:hover { background: var(--ts-hover); }
+.au-submit { height: 46px; margin-top: 4px; border: 1px solid var(--ts-accent); border-radius: 8px; background: var(--ts-accent); font: inherit; font-size: 0.9375rem; font-weight: 600; color: #fff; cursor: pointer; transition: filter 0.12s ease-out; }
+[data-pc-theme="dark"] .au-submit { color: #0f1722; }
+.au-submit:hover { filter: brightness(0.93); }
+.au-submit:disabled { opacity: 0.7; cursor: progress; }
+.au-body button:focus-visible, .au-body a:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 2px; border-radius: 6px; }
+.au-help { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--ts-line); font-size: 0.8125rem; line-height: 1.5; color: var(--ts-muted); }
+.au-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; width: 100%; max-width: 400px; margin: 0; padding: 0 4px; font-size: 0.8125rem; color: var(--ts-muted); }
+.au-foot a { font-weight: 600; color: var(--ts-accent); text-decoration: none; }
+.au-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 480px) { .au-wrap { justify-content: flex-start; padding-top: 40px; } .au-card { padding: 22px 18px; } }
+
+/* ------------------------------------------------------------------ Edit Profile */
+.pf-note { display: flex; align-items: center; gap: 8px; max-width: 1080px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #b7dfc3; border-radius: 10px; background: #effaf2; font-size: 0.875rem; font-weight: 600; color: #14532d; }
+.pf-note.is-bad { border-color: #f1b4ad; background: #fdf1ef; color: #8a1c12; }
+.pf-note svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[data-pc-theme="dark"] .pf-note { border-color: #24583a; background: #13261b; color: #a7e8bd; }
+[data-pc-theme="dark"] .pf-note.is-bad { border-color: #6b2a23; background: #2c1715; color: #fbc9c2; }
+.pf-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; gap: 20px; max-width: 1080px; }
+@media (max-width: 900px) { .pf-layout { grid-template-columns: minmax(0, 1fr); } }
+.pf-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 20px; border: 1px solid var(--ts-line); border-radius: 14px; background: var(--ts-surface); }
+.pf-avatar { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 12px; border-radius: 50%; background: var(--ts-avatar); font-size: 1.125rem; font-weight: 700; letter-spacing: 0.02em; color: var(--ts-avatar-ink); }
+.pf-card > strong { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ts-ink); overflow-wrap: anywhere; }
+.pf-card > span:not(.pf-avatar) { font-size: 0.8125rem; color: var(--ts-muted); overflow-wrap: anywhere; }
+.pf-card dl { width: 100%; margin: 16px 0 0; padding: 4px 0 0; border-top: 1px solid var(--ts-line); }
+.pf-card dl div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--ts-line); font-size: 0.8125rem; }
+.pf-card dt { font-weight: 500; color: var(--ts-muted); }
+.pf-card dd { margin: 0; font-weight: 600; text-align: right; color: var(--ts-ink); }
+.pf-card small { margin-top: 12px; font-size: 0.75rem; line-height: 1.45; color: var(--ts-muted); }
+.pf-forms { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.pf-forms .pf-form { max-width: none; margin: 0; }
+.pf-rules { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 0.75rem; color: var(--ts-muted); }
+.pf-rules li::before { content: "· "; }
+.pf-form .mf-error { display: block; }
+
+/* ------------------------------------------------------------------ Admas AI
+   The script on the page builds .message.user, .message.ai and .message.typing inside #chat-log. */
+.ai-page { display: flex; flex-direction: column; min-height: calc(100dvh - 150px); }
+.ai-chat { flex: 1; display: flex; flex-direction: column; min-height: 420px; max-height: calc(100dvh - 230px); overflow: hidden; }
+.ai-chat #chat-log { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 20px; background: var(--ts-surface); scrollbar-width: thin; scrollbar-color: #9aa6b6 transparent; }
+.ai-chat #chat-log:empty { align-items: center; justify-content: center; text-align: center; }
+.ai-chat #chat-log:empty::before { content: attr(data-empty-title); font-size: 1rem; font-weight: 600; color: var(--ts-ink); }
+.ai-chat #chat-log:empty::after { content: attr(data-empty-text); max-width: 52ch; margin-top: -6px; font-size: 0.875rem; line-height: 1.5; color: var(--ts-muted); }
+.ai-chat .message { max-width: min(78%, 720px); margin: 0; padding: 10px 14px; border-radius: 14px; font-size: 0.9375rem; line-height: 1.55; overflow-wrap: anywhere; }
+.ai-chat .message.user { align-self: flex-end; border-bottom-right-radius: 4px; background: var(--ts-accent); color: #fff; }
+[data-pc-theme="dark"] .ai-chat .message.user { color: #0f1722; }
+.ai-chat .message.ai { align-self: flex-start; border: 1px solid var(--ts-line); border-bottom-left-radius: 4px; background: var(--ts-ground); color: var(--ts-ink); }
+.ai-chat .message.ai > div:last-child { margin-bottom: 0 !important; }
+.ai-chat .message.ai canvas { max-width: 100%; max-height: 300px; }
+.ai-chat .message.typing { align-self: flex-start; display: flex; align-items: center; gap: 6px; padding-left: 4px; font-size: 0.8125rem; color: var(--ts-muted); }
+.ai-chat .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ts-muted); animation: ai-blink 1.4s infinite both; }
+.ai-chat .dot:nth-child(3) { animation-delay: 0.2s; }
+.ai-chat .dot:nth-child(4) { animation-delay: 0.4s; }
+@keyframes ai-blink { 0%, 100% { opacity: 0.2; } 20% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ai-chat .dot { animation: none; opacity: 0.6; } }
+.ai-compose { flex: none; display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--ts-line); background: var(--ts-ground); }
+.ai-compose input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--ts-line); border-radius: 10px; background: var(--ts-surface); font: inherit; font-size: 0.9375rem; color: var(--ts-ink); caret-color: var(--ts-accent); }
+.ai-compose input:focus { outline: 2px solid var(--ts-accent); outline-offset: 1px; }
+.ai-compose button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--ts-accent); border-radius: 10px; background: var(--ts-accent); color: #fff; cursor: pointer; transition: filter 0.12s ease-out; }
+[data-pc-theme="dark"] .ai-compose button { color: #0f1722; }
+.ai-compose button:hover { filter: brightness(0.93); }
+.ai-compose button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 640px) { .ai-chat .message { max-width: 92%; } }

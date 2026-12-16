@@ -31,9 +31,19 @@ jobs:
           source .venv/bin/activate
           cd core
           poetry install --no-root
-          poetry run python manage.py makemigrations
-          poetry run python manage.py migrate
-          poetry run python manage.py collectstatic --noinput
-          sudo systemctl restart tsms.service
-          sudo systemctl restart nginx.service
+          # Migration files are not in git (see deploy/MIGRATIONS.md): the copies on this server are the only
+          # record of the database's history, so keep a dated archive of them before anything touches them.
+          mkdir -p ~/tsms-migration-backups
+          find . -path '*/migrations/*.py' -not -name '__init__.py' -print0 \
+            | tar czf ~/tsms-migration-backups/migrations-$(date +%Y%m%d-%H%M%S).tgz --null -T -
+          ls -1t ~/tsms-migration-backups/*.tgz | tail -n +31 | xargs -r rm --
+          # One chain: if a step fails the ones after it do not run, so the service is never restarted onto a
+          # half-migrated database. --noinput makes makemigrations stop with an error instead of waiting
+          # forever for an answer nobody can type (a renamed field, a new column without a default).
+          poetry run python manage.py makemigrations --noinput \
+            && poetry run python manage.py migrate --noinput \
+            && poetry run python manage.py collectstatic --noinput \
+            && sudo systemctl restart tsms.service \
+            && sudo systemctl restart nginx.service \
+            || { echo "DEPLOY STOPPED: a step above failed; the running service was left as it was."; exit 1; }
         EOF

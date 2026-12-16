@@ -44,7 +44,6 @@ INSTALLED_APPS = [
     'ckeditor',
     'ckeditor_uploader',
     'auditlog',
-    'mozilla_django_oidc',
 ]
 
 MIDDLEWARE = [
@@ -62,31 +61,8 @@ MIDDLEWARE = [
 
 #Authntication 
 AUTHENTICATION_BACKENDS = (
-    'UserManagement.auth_backends.CustomOIDCAuthenticationBackend',
     'django.contrib.auth.backends.ModelBackend',
 )
-
-# Keycloak Configuration
-OIDC_RP_CLIENT_ID = config('OIDC_RP_CLIENT_ID', default='tsms')
-OIDC_RP_CLIENT_SECRET = config('OIDC_RP_CLIENT_SECRET', default='')
-OIDC_OP_AUTHORIZATION_ENDPOINT = config('OIDC_OP_AUTHORIZATION_ENDPOINT', default='https://auth.mopd.gov.et/realms/mopd-auth/protocol/openid-connect/auth')
-OIDC_OP_TOKEN_ENDPOINT = config('OIDC_OP_TOKEN_ENDPOINT', default='https://auth.mopd.gov.et/realms/mopd-auth/protocol/openid-connect/token')
-OIDC_OP_USER_ENDPOINT = config('OIDC_OP_USER_ENDPOINT', default='https://auth.mopd.gov.et/realms/mopd-auth/protocol/openid-connect/userinfo')
-OIDC_OP_JWKS_ENDPOINT = config('OIDC_OP_JWKS_ENDPOINT', default='https://auth.mopd.gov.et/realms/mopd-auth/protocol/openid-connect/certs')
-OIDC_OP_LOGOUT_ENDPOINT = config('OIDC_OP_LOGOUT_ENDPOINT', default='https://auth.mopd.gov.et/realms/mopd-auth/protocol/openid-connect/logout')
-OIDC_POST_LOGOUT_REDIRECT_URI = config('OIDC_POST_LOGOUT_REDIRECT_URI', default='http://localhost:8000/user-management/login/')
-OIDC_RP_SIGN_ALGO = config('OIDC_RP_SIGN_ALGO', default='RS256')
-OIDC_STORE_ID_TOKEN = config('OIDC_STORE_ID_TOKEN', default=True, cast=bool)
-OIDC_CALLBACK_CLASS = config(
-    'OIDC_CALLBACK_CLASS',
-    default='UserManagement.oidc_views.CustomOIDCAuthenticationCallbackView'
-)
-OIDC_DRF_AUTH_BACKEND = "UserManagement.auth_backends.CustomOIDCAuthenticationBackend"
-
-# Optional: Automatically create a Django user if they don't exist
-OIDC_CREATE_USER = config('OIDC_CREATE_USER', default=False, cast=bool)
-
-
 
 ROOT_URLCONF = 'project.urls'
 
@@ -109,7 +85,6 @@ TEMPLATES = [
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "mozilla_django_oidc.contrib.drf.OIDCAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
 }

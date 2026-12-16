@@ -1,0 +1,24 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+</head>
+{# The same form the modal shows, on a page of its own: reached without JavaScript or by opening the link in a new tab. #}
+<body>
+    {% include 'data_management/common/nav.html' %}
+    {% include 'data_management/common/header.html' %}
+
+    <div class="pc-container">
+        <div class="pc-content ts-page">
+            <div class="mf-page">
+                {% include 'data_management/_modal_form.html' %}
+            </div>
+        </div>
+    </div>
+
+    {% include 'data_management/common/footer.html' %}
+    {% include 'data_management/common/js.html' %}
+</body>
+</html>

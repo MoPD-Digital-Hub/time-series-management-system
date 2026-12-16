@@ -1,0 +1,47 @@
+/* User Management: the people table and its role tabs. Builds on list-page.css; classes start with um-. */
+
+/* Categories nobody answers for: one quiet line that opens to the list. */
+.um-gap { margin: 0 0 14px; border: 1px solid #f1d9a8; border-radius: 10px; background: #fdf6e7; font-size: 0.875rem; color: #6b4a0b; }
+.um-gap summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.um-gap summary::-webkit-details-marker { display: none; }
+.um-gap summary svg { flex: none; width: 17px; height: 17px; fill: none; stroke: #b45309; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.um-gap summary strong { font-weight: 600; color: #5a3d06; }
+.um-gap summary em { margin-left: auto; font-style: normal; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.um-gap[open] summary em { visibility: hidden; }
+.um-gap ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 2px 14px 10px 39px; list-style: none; }
+.um-gap li { padding: 3px 9px; border: 1px solid #ecd094; border-radius: 6px; background: #fffaf0; font-weight: 600; }
+.um-gap li small { margin-left: 6px; font-size: 0.75rem; font-weight: 400; }
+.um-gap p { margin: 0; padding: 0 14px 12px 39px; font-size: 0.8125rem; }
+[data-pc-theme="dark"] .um-gap { border-color: #5c4516; background: #2a2212; color: #ecd9ae; }
+[data-pc-theme="dark"] .um-gap summary strong { color: #f8e7c0; }
+[data-pc-theme="dark"] .um-gap summary svg { stroke: #f5b55c; }
+[data-pc-theme="dark"] .um-gap li { border-color: #5c4516; background: #33290f; }
+
+/* Role tabs carry the counts, so they are the page's summary as well as its filter. */
+.um-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 12px; border-bottom: 1px solid var(--ts-line); }
+.um-tabs { display: flex; flex-wrap: wrap; gap: 2px; }
+.um-tabs a { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 8px; font-size: 0.875rem; font-weight: 600; color: var(--ts-muted); text-decoration: none; transition: background-color 0.12s ease-out, color 0.12s ease-out; }
+.um-tabs a:hover { background: var(--ts-hover); color: var(--ts-ink); }
+.um-tabs a[aria-current] { background: var(--ts-accent-ground); color: var(--ts-accent); }
+.um-tabs span { min-width: 22px; padding: 1px 6px; border-radius: 10px; background: var(--ts-hover); font-size: 0.75rem; text-align: center; color: var(--ts-text); }
+.um-tabs a[aria-current] span { background: var(--ts-surface); color: var(--ts-accent); }
+.um-search { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; max-width: 360px; }
+.um-search .lp-search { flex: 1; max-width: none; }
+
+.um-person { display: flex; align-items: center; gap: 12px; min-width: 200px; }
+.um-person strong { display: block; font-weight: 600; color: var(--ts-ink); }
+.um-avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--ts-hover); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.02em; color: var(--ts-ink); }
+.um-role { display: inline-block; margin-right: 4px; font-weight: 600; color: var(--ts-ink); white-space: nowrap; }
+.um-role + .um-role::before { content: "· "; color: var(--ts-muted); }
+.um-cats { display: flex; flex-wrap: wrap; gap: 4px; max-width: 360px; }
+.um-cats span { padding: 2px 8px; border: 1px solid var(--ts-line); border-radius: 6px; font-size: 0.75rem; font-weight: 500; color: var(--ts-text); white-space: nowrap; }
+.um-cats .is-more { border-style: dashed; color: var(--ts-muted); }
+.um-when { white-space: nowrap; color: var(--ts-text); }
+.um-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; color: var(--ts-muted); }
+.um-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; }
+.um-status.is-on { color: #15803d; }
+.um-status.is-on::before { background: currentColor; }
+[data-pc-theme="dark"] .um-status.is-on { color: #4ade80; }
+.um-table tr.is-off .um-person strong, .um-table tr.is-off .um-role { color: var(--ts-muted); }
+.um-table tr.is-off .um-avatar { background: transparent; border: 1px dashed var(--ts-line); color: var(--ts-muted); }
+@media (max-width: 720px) { .um-search { max-width: none; } .um-person { min-width: 0; } }
