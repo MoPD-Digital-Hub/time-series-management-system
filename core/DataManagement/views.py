@@ -1041,7 +1041,13 @@ def add_indicator_page(request):
             },
             status=422 if form.is_bound else 200,
         )
-    return render(request, 'data_management/add_indicator.html', {'form': form})
+    return render(request, 'data_management/indicator_form_page.html', {
+        'form': form,
+        'heading': 'New indicator',
+        'subheading': 'It joins the register under the categories you tick.',
+        'submit_label': 'Create indicator',
+        'action': request.path,
+    })
 
 @login_required
 def edit_indicator_page(request, pk):
@@ -1076,11 +1082,7 @@ def edit_indicator_page(request, pk):
             {'form': form, 'indicator': indicator},
             status=422 if form.is_bound else 200,
         )
-    return render(
-        request,
-        'data_management/edit_indicator.html',
-        {'form': form, 'indicator': indicator}
-    )
+    return render(request, 'data_management/indicator_form_page.html', {'form': form, 'indicator': indicator})
 
 
 @login_required

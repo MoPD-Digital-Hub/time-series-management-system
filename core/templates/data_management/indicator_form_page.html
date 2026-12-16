@@ -1,0 +1,36 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% include 'base/common/head.html' %}
+    <link rel="stylesheet" href="{% static 'assets/css/list-page.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/modal-form.css' %}?v=3">
+</head>
+{# The indicator form on a page of its own: reached by opening "Add" or "Edit" in a new tab, or without JavaScript. Normally it opens in the modal. #}
+<body>
+    {% include 'data_management/common/nav.html' %}
+    {% include 'data_management/common/header.html' %}
+
+    <div class="pc-container">
+        <div class="pc-content ts-page">
+            {% if messages %}
+            <div class="mf-alert" role="alert" style="max-width: 880px; margin-bottom: 12px;">
+                {% for message in messages %}<span>{{ message }}</span> {% endfor %}
+            </div>
+            {% endif %}
+            <div class="mf-page">
+                {% include 'data_management/_indicator_modal_form.html' %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // On this page "Cancel" and the close button go back to the list; in the modal they close it.
+        document.addEventListener('click', function (event) {
+            if (event.target.closest('[data-mf-close]')) window.location.href = "{% url 'data_indicators' %}";
+        });
+    </script>
+    {% include 'data_management/common/footer.html' %}
+    {% include 'data_management/common/js.html' %}
+</body>
+</html>
