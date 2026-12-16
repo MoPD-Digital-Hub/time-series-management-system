@@ -114,6 +114,48 @@
                         <div class="text-base text-gray-800 font-medium">{{ indicator.tags|default:'N/A' }}</div>
                     </div>
                     <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Title (Amharic)</div>
+                        <div class="text-base text-gray-800 font-medium">{{ indicator.title_AMH|default:'N/A' }}</div>
+                    </div>
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Frequency</div>
+                        <div class="text-base text-gray-800 font-medium">{{ indicator.get_frequency_display|default:'N/A' }}</div>
+                    </div>
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Parent Indicator</div>
+                        <div class="text-base text-gray-800 font-medium">{% if indicator.parent %}{{ indicator.parent.title_ENG }}{% else %}N/A{% endif %}</div>
+                    </div>
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Main Parent</div>
+                        <div class="text-base text-gray-800 font-medium">{{ indicator.main_parent|yesno:'Yes,No' }}</div>
+                    </div>
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Visible on Dashboard</div>
+                        <div class="text-base text-gray-800 font-medium">{{ indicator.is_dashboard_visible|yesno:'Yes,No' }}</div>
+                    </div>
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Public</div>
+                        <div class="text-base text-gray-800 font-medium">{{ indicator.is_public|yesno:'Yes,No' }}</div>
+                    </div>
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Verified</div>
+                        <div class="text-base text-gray-800 font-medium">{{ indicator.is_verified|yesno:'Yes,No' }}</div>
+                    </div>
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Created</div>
+                        <div class="text-base text-gray-800 font-medium">{{ indicator.created_at|date:'Y-m-d H:i'|default:'N/A' }}</div>
+                    </div>
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Last Updated</div>
+                        <div class="text-base text-gray-800 font-medium">{{ indicator.updated_at|date:'Y-m-d H:i'|default:'N/A' }}</div>
+                    </div>
+                    {% if indicator.image %}
+                    <div class="pb-3 border-b border-gray-100">
+                        <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Image</div>
+                        <div class="text-base text-gray-800 font-medium"><img src="{{ indicator.image.url }}" alt="{{ indicator.title_ENG }}" style="max-height: 120px; border-radius: 8px;"></div>
+                    </div>
+                    {% endif %}
+                    <div class="pb-3 border-b border-gray-100">
                         <div class="text-sm font-semibold text-gray-500 uppercase mb-1">Categories</div>
                         <div class="text-base">
                             {% if indicator.for_category.all %}

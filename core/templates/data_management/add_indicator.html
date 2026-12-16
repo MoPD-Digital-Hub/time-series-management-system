@@ -79,6 +79,10 @@
                             {{ form.title_AMH }}
                         </div>
                         <div class="col-md-6">
+                            <label class="form-label"><i class="ti ti-hash"></i> Code</label>
+                            {{ form.code }}
+                        </div>
+                        <div class="col-md-6">
                             <label class="form-label"><i class="ti ti-hash"></i> Rank / Order</label>
                             {{ form.rank }}
                         </div>
@@ -97,8 +101,16 @@
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label"><i class="ti ti-ruler-2"></i> Units</label>
+                            <label class="form-label"><i class="ti ti-ruler-2"></i> Measurement Units (Annual)</label>
                             {{ form.measurement_units }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label"><i class="ti ti-ruler-2"></i> Measurement Units (Quarter)</label>
+                            {{ form.measurement_units_quarter }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label"><i class="ti ti-ruler-2"></i> Measurement Units (Month)</label>
+                            {{ form.measurement_units_month }}
                         </div>
                         <div class="col-md-4">
                             <label class="form-label"><i class="ti ti-calendar-time"></i> Frequency</label>
@@ -139,7 +151,67 @@
                         </div>
                     </div>
 
-                    <div class="form-section-title">4. Media Attachment</div>
+                    <div class="form-section-title">4. Coverage & Reference</div>
+                    <div class="row g-4 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="ti ti-calendar-stats"></i> Time Coverage Start Year</label>
+                            {{ form.time_coverage_start_year }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="ti ti-calendar-stats"></i> Time Coverage End Year</label>
+                            {{ form.time_coverage_end_year }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="ti ti-building"></i> Responsible Entity</label>
+                            {{ form.responsible_entity }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="ti ti-clipboard-list"></i> Collection Instrument</label>
+                            {{ form.collection_Instrument }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="ti ti-layers-subtract"></i> Disaggregation Dimensions</label>
+                            {{ form.disaggregation_dimensions }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="ti ti-tag"></i> Tags</label>
+                            {{ form.tags }}
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label"><i class="ti ti-link"></i> SDG Link</label>
+                            {{ form.sdg_link }}
+                        </div>
+                    </div>
+
+                    <div class="form-section-title">5. Visibility</div>
+                    <div class="row g-4 mb-4">
+                        <div class="col-md-3 col-sm-6">
+                            <div class="form-check form-switch">
+                                {{ form.is_dashboard_visible }}
+                                <label class="form-check-label" for="{{ form.is_dashboard_visible.id_for_label }}">Visible on dashboard</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="form-check form-switch">
+                                {{ form.is_public }}
+                                <label class="form-check-label" for="{{ form.is_public.id_for_label }}">Public</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="form-check form-switch">
+                                {{ form.is_verified }}
+                                <label class="form-check-label" for="{{ form.is_verified.id_for_label }}">Verified</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="form-check form-switch">
+                                {{ form.main_parent }}
+                                <label class="form-check-label" for="{{ form.main_parent.id_for_label }}">Main parent</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section-title">6. Media Attachment</div>
                     <div class="row g-4 mb-5">
                         <div class="col-md-12">
                             <div class="image-upload-wrapper" onclick="document.getElementById('{{ form.image.id_for_label }}').click()">

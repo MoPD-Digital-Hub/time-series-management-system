@@ -433,7 +433,7 @@ def data_entry(request):
 @login_required
 def add_indicator_page(request):
     if request.method == 'POST':
-        form = IndicatorForm(request.POST)
+        form = IndicatorForm(request.POST, request.FILES)
         if form.is_valid():
             form.save()
             messages.success(request, 'Indicator added successfully.')
@@ -453,7 +453,7 @@ def edit_indicator_page(request, pk):
     indicator = get_object_or_404(Indicator, id=pk)
 
     if request.method == 'POST':
-        form = IndicatorForm(request.POST, instance=indicator)
+        form = IndicatorForm(request.POST, request.FILES, instance=indicator)
         if form.is_valid():
             form.save()
             messages.success(request, 'Indicator updated successfully.')

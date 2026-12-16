@@ -87,7 +87,7 @@
                                 <th>Indicator Title</th>
                                 <th>Unit</th>
                                 <th>Category</th>
-                                {% if request.user.is_category_manager or request.user.is_importer %}
+                                {% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %}
                                 <th class="text-end pe-4">Actions</th>
                                 {% endif %}
                             </tr>
@@ -104,7 +104,7 @@
                                         Parent: {{ ind.parent.title_ENG }}
                                         </small>
                                     {% endif %}
-                                    {{ ind.title_ENG }}
+                                    <a href="{% url 'data_indicator_view' ind.id %}" class="text-dark text-decoration-none" title="View indicator details">{{ ind.title_ENG }}</a>
                                 </td>
                                 <td><span class="text-muted small">{{ ind.measurement_units }}</span></td>
                                 <td>
@@ -112,9 +112,13 @@
                                          <span class="badge bg-light-secondary text-dark">{{ i.name_ENG }}</span>    
                                     {% endfor %}
                                 </td>
-                                {% if request.user.is_category_manager or request.user.is_importer %}
+                                {% if request.user.is_superuser or request.user.is_category_manager or request.user.is_importer %}
                                 <td class="text-end pe-4">
                                     <div class="btn-group">
+                                        <!-- Detail page -->
+                                        <a href="{% url 'data_indicator_view' ind.id %}" class="btn btn-sm btn-outline-secondary" title="View details" aria-label="View details">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
                                         <!-- Edit Redirect -->
                                         <a href="{% url 'edit_indicator_page' ind.id %}" class="btn btn-sm btn-outline-primary">
                                             <i class="fas fa-edit"></i>
