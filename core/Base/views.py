@@ -1,3 +1,4 @@
+from Base.indicator_series import indicator_series
 from django.shortcuts import render , HttpResponse, get_object_or_404
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
@@ -225,6 +226,7 @@ def indicator_view(request, indicator_id):
     context = {
         'indicator': indicator,
         'topics': topics,
+        'series': indicator_series(indicator),
     }
     return render(request, 'base/indicator_view.html', context)
 

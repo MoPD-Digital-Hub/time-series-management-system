@@ -1,3 +1,4 @@
+from Base.indicator_series import indicator_series
 from django.shortcuts import get_object_or_404, render , redirect
 from Base.models import *
 from UserManagement.models import *
@@ -318,6 +319,7 @@ def indicator_view(request, indicator_id):
     context = {
         'indicator': indicator,
         'topics': topics,
+        'series': indicator_series(indicator),
     }
     return render(request, 'data_management/indicator_view.html', context)
 
