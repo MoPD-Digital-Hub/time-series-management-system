@@ -12,6 +12,7 @@ import io
 import re
 from decimal import Decimal, InvalidOperation
 
+from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -315,6 +316,7 @@ def apply_changes(changes, user):
         model = MODELS[change['kind']]
         if change['row_id']:
             fields = {'performance': change['value'], 'submitted_by': user}
+            fields.update({f.name: timezone.now() for f in model._meta.fields if getattr(f, 'auto_now', False)})   # update() skips auto_now
             if change['old'] is None:
                 fields['is_verified'] = verified_when_new      # the row existed but held no value: this is a new value
             elif not verified_when_new:

@@ -70,8 +70,10 @@ def dashboard_index(request):
         freshness = "No Data"
 
     # Stat: Data Completion Gap (Indicators with NO data at all)
-    indicators_with_any_data = AnnualData.objects.values('indicator').distinct().count()
-    data_gap_count = total_indicators - indicators_with_any_data
+    # Counted through the indicators themselves: counting the data rows' indicator column also counted rows
+    # whose indicator is gone, which could push the gap below zero.
+    indicators_with_any_data = Indicator.objects.filter(annual_data__isnull=False).distinct().count()
+    data_gap_count = max(0, total_indicators - indicators_with_any_data)
     data_gap_percentage = round((data_gap_count / total_indicators * 100), 1) if total_indicators > 0 else 0
 
     # Stat: Data Composition (Annual vs Quarter vs Month)

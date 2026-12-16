@@ -120,7 +120,9 @@ def save_indicator_data_bulk(request):
             obj.is_verified = False
             changed.append('is_verified')
         if obj.pk:
-            # Only the field that was typed, so a target saved a moment earlier is never written over.
+            # Only the field that was typed, so a target saved a moment earlier is never written over; plus the
+            # row's "last changed" time, which Quality Control shows as when the value was entered.
+            changed += [f.name for f in model._meta.fields if getattr(f, 'auto_now', False)]
             obj.save(update_fields=changed)
         else:
             obj.save()
