@@ -129,8 +129,19 @@
     height: calc(100dvh - 134px) !important;
     max-height: none;
     padding: 8px 0 16px;
-    scrollbar-width: none !important;   /* SimpleBar draws the only scrollbar */
+    scrollbar-width: thin !important;
+    scrollbar-color: color-mix(in srgb, var(--ts-muted) 45%, transparent) transparent;
 }
+/* The theme starts SimpleBar on this box but never loads SimpleBar's stylesheet. Without it the library's
+   height placeholder sits in the flow under the menu, so the box was twice as tall inside as the menu and
+   could be scrolled on into blank space until the menu was out of sight. The box scrolls natively instead:
+   the placeholder and the library's unstyled track are taken out, and its inner wrapper is left to grow. */
+.pc-sidebar.ts-nav .navbar-content { overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; }
+.pc-sidebar.ts-nav .simplebar-placeholder,
+.pc-sidebar.ts-nav .simplebar-track,
+.pc-sidebar.ts-nav .simplebar-height-auto-observer-wrapper { display: none !important; }
+.pc-sidebar.ts-nav .simplebar-content-wrapper { height: auto !important; max-height: none !important; overflow: visible !important; }
+.pc-sidebar.ts-nav .simplebar-content { padding: 0 !important; }
 .pc-sidebar.ts-nav .pc-navbar { margin: 0; padding: 0 12px; list-style: none; }
 
 .pc-sidebar.ts-nav .pc-navbar .pc-caption {
@@ -304,8 +315,9 @@
 .ts-nav .ts-signout:hover { background: var(--ts-hover); color: var(--ts-ink); }
 .ts-nav .ts-signout svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---- Scrollbar (SimpleBar draws it) ---- */
-.ts-nav .simplebar-scrollbar::before { background: #9aa6b6; }
+/* ---- Scrollbar: thin and quiet, shown only when the menu is taller than the window ---- */
+.pc-sidebar.ts-nav .navbar-content::-webkit-scrollbar { width: 8px; }
+.pc-sidebar.ts-nav .navbar-content::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 8px; background: color-mix(in srgb, var(--ts-muted) 45%, transparent); background-clip: content-box; }
 
 /* ---- Header bar ---- */
 .pc-header.ts-header {
